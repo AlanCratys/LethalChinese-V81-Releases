@@ -1,0 +1,5 @@
+assets/textures/*.png binary
+licenses/* -text
+
+assets/fonts/LXGWWenKai-Regular.ttf binary
+licenses/LXGW-WenKai-v1.530-OFL.txt -text

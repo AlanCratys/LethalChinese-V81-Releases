@@ -1,0 +1,102 @@
+# 0.1.3
+
+- 精简安装包，源码和构建工具移至 GitHub。游戏功能和配置保持不变。
+- Smaller install. Source and build tools are on GitHub. Gameplay and settings are unchanged.
+
+# 更新日志 / 更新日誌 / Changelog
+
+<details open>
+<summary><strong>简体中文（中国大陆）</strong></summary>
+
+<details open>
+<summary><strong>0.1.2 · Locker &amp; Football 怪物模组汉化与文档排版重构</strong></summary>
+
+- 新增 **Locker（储物柜）** 与 **Football（足球）** 怪物模组的完整简繁汉化，覆盖生物图鉴全文、扫描节点名、玩具火车道具、`Football` 全部 14 组“西蒙说”互动提示、带小数倒计时以及两个模组在 `LethalConfig` 中的全部配置项与说明。
+- 参考 `LC Chinese Project` 的分语言折叠与卡片表格结构，重构 `README.md` 与 `CHANGELOG.md` 的简体中文 / 繁體中文 / English 三语排版。
+- 简繁词库增至各 5,470 条精确词条、93 条单行规则、16 条多行规则与 114 条按键动作短语，并通过 `LocaleSmoke` 与 97 插件隔离 V81 实机验证。
+
+</details>
+
+## 历史版本
+
+<details>
+<summary><strong>0.1.1 · 内置离线中文字体与包体精简</strong></summary>
+
+- 新配置默认使用随包附带的开源霞鹜文楷 Regular（SIL OFL 1.1），首次启动无需联网或安装系统字体；保留既有配置与简繁/系统字体回退。
+- 移除 `Source/` 中重复打包的 35 张贴图并对保留贴图进行无损压缩，显著缩小发布包体积。
+- 更新模组安装、配置切换与漏翻反馈说明。
+
+</details>
+
+<details>
+<summary><strong>0.1.0 · 首个 V81 公开版本</strong></summary>
+
+- 提供 Lethal Company V81 纯客户端简体/繁體实时切换，保留原版英文终端指令、实际按键键帽与多人联机数据兼容性。
+- 内置 35 张本地做旧中文贴图（保留上游 `LC Chinese Project` MIT 署名与许可）、公司广播字幕与主流社区模组纯反射软兼容（`TerminalFormatter`、`LethalConfig`、`Coroner`、`GeneralImprovements`、`OpenBodyCams`、`MoreCompany`、`LobbyImprovements`、`InputUtils`、`Hitmarker` 等）。
+- 新增默认关闭的 `[Diagnostics] CollectMissing` 开关，开启后在日志外单独生成 `BepInEx/config/LethalChinese.missing-report.json`，按原版与模组来源分组，方便通过 GitHub Issues 反馈漏翻。
+
+</details>
+
+</details>
+
+<details>
+<summary><strong>繁體中文（台灣 / 香港）</strong></summary>
+
+<details open>
+<summary><strong>0.1.2 · Locker &amp; Football 怪物模組中文化與文件排版重構</strong></summary>
+
+- 新增 **Locker（儲物櫃）** 與 **Football（足球）** 怪物模組完整簡繁中文化，涵蓋生物圖鑑全文、掃描節點名稱、玩具火車道具、`Football` 全部 14 組「西蒙說」互動提示、小數倒數與兩個模組於 `LethalConfig` 中的全部設定項說明。
+- 參考 `LC Chinese Project` 的分語言折疊與卡片表格結構，重構 `README.md` 與 `CHANGELOG.md` 三語排版。
+- 簡繁詞庫擴充至各 5,470 條精確詞條、93 條單行規則、16 條多行規則與 114 條按鍵動作短語。
+
+</details>
+
+## 歷史版本
+
+<details>
+<summary><strong>0.1.1 · 內建離線中文字型與封包瘦身</strong></summary>
+
+- 新設定檔預設使用隨包附帶的開源霞鶩文楷 Regular（SIL OFL 1.1），首次啟動免聯網即開即用；保留既有字型設定。
+- 移除 `Source/` 重複封裝的 35 張貼圖並進行無損壓縮，縮小發佈包體積。
+
+</details>
+
+<details>
+<summary><strong>0.1.0 · 首個 V81 公開版本</strong></summary>
+
+- 提供 Lethal Company V81 純用戶端簡繁即時切換、35 張在地化貼圖、公司廣播字幕與常用模組軟相容。
+- 新增預設關閉的 `[Diagnostics] CollectMissing`，開啟後獨立匯出 `BepInEx/config/LethalChinese.missing-report.json` 供 GitHub Issues 回報漏翻。
+
+</details>
+
+</details>
+
+<details>
+<summary><strong>English</strong></summary>
+
+<details open>
+<summary><strong>0.1.2 · Locker &amp; Football Mod Localization &amp; Docs Overhaul</strong></summary>
+
+- Added full Simplified and Traditional Chinese localization for the **Locker** and **Football** monster mods (Bestiary entries, scan nodes, Toy Train item, all 14 Simon Says prompts with decimal countdowns, and all LethalConfig options).
+- Reworked `README.md` and `CHANGELOG.md` with centered badges, collapsible Simplified / Traditional / English sections, and structured feature tables inspired by `LC Chinese Project`.
+- Expanded both locale sets to 5,470 exact entries, 93 line regexes, 16 multiline regexes, and 114 control actions; verified with `LocaleSmoke` and a 97-plugin isolated V81 instance.
+
+</details>
+
+<details>
+<summary><strong>0.1.1 · Bundled Offline Font &amp; Smaller Archive</strong></summary>
+
+- Bundled open-source LXGW WenKai Regular (SIL OFL 1.1) as the offline default for new profiles while preserving existing font settings.
+- Removed duplicate texture copies from `Source/` and losslessly re-compressed retained textures.
+
+</details>
+
+<details>
+<summary><strong>0.1.0 · Initial V81 Public Release</strong></summary>
+
+- Client-side Simplified and Traditional Chinese localization for Lethal Company V81 with 35 locally baked textures, company broadcast subtitles, and pure-reflection compatibility for popular mods.
+- Added opt-in `Diagnostics → CollectMissing` (off by default) exporting `BepInEx/config/LethalChinese.missing-report.json` grouped by vanilla/mod for GitHub Issue submissions.
+
+</details>
+
+</details>

@@ -1,0 +1,61 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "ALAN_TEAM"
+name = "LethalChinese"
+versionNumber = "0.1.3"
+description = "V81 纯客户端简繁汉化：界面、终端、按键提示与 35 张中文贴图，内置离线霞鹜文楷。Client-side Chinese UI, terminal and textures for V81, with an offline font."
+websiteUrl = "https://github.com/AlanCratys/LethalChinese-V81-Releases"
+containsNsfwContent = false
+
+[package.dependencies]
+BepInEx-BepInExPack = "5.4.2100"
+
+[build]
+icon = "./thunderstore/icon.png"
+readme = "./README.md"
+outdir = "./dist"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "CHANGELOG.md"
+
+[[build.copy]]
+source = "./LICENSE"
+target = "LICENSE"
+
+[[build.copy]]
+source = "./NOTICE.md"
+target = "NOTICE.md"
+
+[[build.copy]]
+source = "./src/LethalChinese/bin/Release/netstandard2.1/ALAN_TEAM.LethalChinese.dll"
+target = "BepInEx/plugins/LethalChinese/ALAN_TEAM.LethalChinese.dll"
+
+[[build.copy]]
+source = "./assets/locales"
+target = "BepInEx/plugins/LethalChinese/assets/locales"
+
+[[build.copy]]
+source = "./artifacts/textures"
+target = "BepInEx/plugins/LethalChinese/assets/textures"
+
+[[build.copy]]
+source = "./artifacts/font/LXGWWenKai-Regular.ttf"
+target = "BepInEx/plugins/LethalChinese/assets/fonts/LXGWWenKai-Regular.ttf"
+
+[[build.copy]]
+source = "./licenses"
+target = "licenses"
+
+[[build.copy]]
+source = "./PROVENANCE.md"
+target = "PROVENANCE.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["lethal-company"]
+
+[publish.categories]
+lethal-company = ["ai-generated", "translations", "mods", "bepinex", "clientside"]
