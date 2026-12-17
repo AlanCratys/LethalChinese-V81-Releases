@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using LethalChinese.Config;
+using LethalChinese.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
@@ -22,12 +24,23 @@ internal static class FontEngine
     private static readonly List<Font> RetainedSourceFonts = new();
     private static readonly Dictionary<string, TMP_FontAsset> FontCache = new(StringComparer.OrdinalIgnoreCase);
 
+    // Frame-budgeted incremental background glyph prewarmer
+    private const int PrewarmBatchSize = 8;
+    private static string? _prewarmQueue;
+    private static int _prewarmIndex;
+    private static TMP_FontAsset? _prewarmTargetFont;
+    private static int _prewarmTotalAdded;
+
     private const string FastPrewarmChars =
         " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
         ".,:;!?()[]{}-_+=/\\%$\"'<>~@#*&" +
         "，。！？：；、（）【】《》“”‘’—…" +
+        "═║╔╗╚╝╭╮╯╰╢╟─│★☆•·×÷±°" +
         "确定取消返回继续开始游戏设置选项联机单人主菜单退出保存" +
         "物品废料价值重量天数配额船员飞船终端商店星球天气生命体力" +
+        "公司目录生物图鉴仓库扫描仪确认购买航线操作成功名称价格持有内容双手" +
+        "预览排序筛选难度风险默认字母免费付费实验保障誓言三月进攻坚毅撕裂饕餮泰坦巧匠胚胎清算" +
+        "雨天雷暴大雾洪水日食沙尘流星余额总计数量折扣" +
         "简体中文繁體中文";
 
     public static void Initialize(string pluginRoot)
@@ -38,6 +51,7 @@ internal static class FontEngine
         ReloadPrimaryFont();
 
         LethalChineseConfig.OnFontChanged += ReloadPrimaryFont;
+        LethalChineseConfig.OnLanguageChanged += ScheduleBackgroundPrewarm;
     }
 
     public static void ReloadPrimaryFont()
@@ -51,7 +65,7 @@ internal static class FontEngine
         if (requested == "SystemDefault" || fontPath == null) loaded = _systemFallback;
         else if (File.Exists(fontPath))
         {
-            loaded = LoadOrGetFontAsset(fontPath, samplingPointSize: 90, atlasSize: 4096, prewarmCore: true);
+            loaded = LoadOrGetFontAsset(fontPath, samplingPointSize: 60, atlasSize: 2048, prewarmCore: true);
         }
 
         if (loaded == null)
@@ -74,11 +88,115 @@ internal static class FontEngine
         RegisterGlobalFallbacks();
         InjectIntoAllLoadedFonts(forceRebuild: true);
         RefreshActiveTexts();
+        ScheduleBackgroundPrewarm();
 
         int suppCount = LethalChineseConfig.EnableEastAsianAndEmojiFallback?.Value == true ? _supplementalFallbacks.Count : 0;
         Plugin.Log.LogInfo(
             $"[Fonts] Active Chinese font: {Path.GetFileName(fontPath) ?? "SystemDefault"} " +
-            $"(dynamic atlas, supplemental East Asian/Symbol/Emoji fallbacks={suppCount}).");
+            $"(dynamic 60pt/2048 atlas, supplemental East Asian/Symbol/Emoji fallbacks={suppCount}).");
+    }
+
+    internal static void ScheduleBackgroundPrewarm()
+    {
+        if (Plugin.IsShuttingDown ||
+            _primaryFallback == null ||
+            _primaryFallback.atlasPopulationMode != AtlasPopulationMode.Dynamic)
+        {
+            _prewarmQueue = null;
+            _prewarmTargetFont = null;
+            return;
+        }
+
+        string raw = LocalizationEngine.BuildPriorityPrewarmChars(1600);
+        if (string.IsNullOrEmpty(raw))
+        {
+            _prewarmQueue = null;
+            _prewarmTargetFont = null;
+            return;
+        }
+
+        var fastSet = new HashSet<char>(FastPrewarmChars);
+        var sb = new StringBuilder(raw.Length);
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            if (!fastSet.Contains(c))
+                sb.Append(c);
+        }
+
+        if (sb.Length == 0)
+        {
+            _prewarmQueue = null;
+            _prewarmTargetFont = null;
+            return;
+        }
+
+        _prewarmTargetFont = _primaryFallback;
+        _prewarmQueue = sb.ToString();
+        _prewarmIndex = 0;
+        _prewarmTotalAdded = 0;
+    }
+
+    internal static void TickPrewarm()
+    {
+        if (Plugin.IsShuttingDown || _prewarmQueue == null || _primaryFallback == null)
+            return;
+
+        if (!ReferenceEquals(_primaryFallback, _prewarmTargetFont) ||
+            _primaryFallback.atlasPopulationMode != AtlasPopulationMode.Dynamic)
+        {
+            _prewarmQueue = null;
+            _prewarmTargetFont = null;
+            return;
+        }
+
+        // Skip during heavy frames (scene loads / landing) or active texture scanning.
+        if (Time.unscaledDeltaTime > 0.025f || Textures.TextureEngine.IsScanActive)
+            return;
+
+        int remaining = _prewarmQueue.Length - _prewarmIndex;
+        if (remaining <= 0)
+        {
+            FinishBackgroundPrewarm();
+            return;
+        }
+
+        int count = Math.Min(PrewarmBatchSize, remaining);
+        string batch = _prewarmQueue.Substring(_prewarmIndex, count);
+        try
+        {
+            _primaryFallback.TryAddCharacters(batch, out _);
+            _prewarmIndex += count;
+            _prewarmTotalAdded += count;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[Fonts] Background glyph prewarm stopped: {ex.Message}");
+            _prewarmQueue = null;
+            _prewarmTargetFont = null;
+            return;
+        }
+
+        if (_prewarmIndex >= _prewarmQueue.Length)
+            FinishBackgroundPrewarm();
+    }
+
+    private static void FinishBackgroundPrewarm()
+    {
+        int total = _prewarmTotalAdded;
+        _prewarmQueue = null;
+        _prewarmTargetFont = null;
+        _prewarmIndex = 0;
+        _prewarmTotalAdded = 0;
+        Plugin.Log.LogInfo($"[Fonts] Background glyph prewarm finished ({total} chars).");
+    }
+
+    internal static void ShutdownPrewarm()
+    {
+        _prewarmQueue = null;
+        _prewarmTargetFont = null;
+        _prewarmIndex = 0;
+        _prewarmTotalAdded = 0;
     }
 
     private static bool IsOurFallbackFont(TMP_FontAsset fontAsset)
@@ -304,7 +422,7 @@ internal static class FontEngine
             var fullPath = Path.Combine(winFonts, candidate);
             if (File.Exists(fullPath))
             {
-                var asset = LoadOrGetFontAsset(fullPath, samplingPointSize: 90, atlasSize: 4096, prewarmCore: false);
+                var asset = LoadOrGetFontAsset(fullPath, samplingPointSize: 60, atlasSize: 2048, prewarmCore: false);
                 if (asset != null)
                     return asset;
             }
@@ -357,7 +475,7 @@ internal static class FontEngine
         }
     }
 
-    private static TMP_FontAsset? LoadOrGetFontAsset(string filePath, int samplingPointSize = 90, int atlasSize = 4096, bool prewarmCore = true)
+    private static TMP_FontAsset? LoadOrGetFontAsset(string filePath, int samplingPointSize = 60, int atlasSize = 2048, bool prewarmCore = true)
     {
         if (FontCache.TryGetValue(filePath, out var cached) && cached != null)
             return cached;

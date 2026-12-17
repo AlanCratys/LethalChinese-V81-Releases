@@ -17,6 +17,7 @@ internal static class LocalizationEngine
     internal static bool CountCache = false;
     internal static long Hits, Misses;
     private const int MaxResultCache = 8000;
+    private const int MaxMultilineCacheLength = 4096;
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(25);
 
     private static Dictionary<string, string> _exactMap = new(StringComparer.Ordinal);
@@ -292,9 +293,24 @@ internal static class LocalizationEngine
         if (string.IsNullOrEmpty(raw) || !ContainsAsciiLetter(raw))
             return raw;
 
+        bool canCacheBlock = raw.Length <= MaxMultilineCacheLength;
+        if (canCacheBlock && _resultCache.TryGetValue(raw, out var cachedBlock))
+        {
+            if (CountCache) System.Threading.Interlocked.Increment(ref Hits);
+            return cachedBlock;
+        }
+
         // 1. Check whole-block exact match first (crucial for Sigurd logs, Bestiary entries, and multi-paragraph terminal nodes)
         if (TryTranslateWholeBlock(raw, out var wholeTranslated))
+        {
+            if (canCacheBlock)
+            {
+                if (_resultCache.Count >= MaxResultCache)
+                    _resultCache.Clear();
+                _resultCache[raw] = wholeTranslated;
+            }
             return wholeTranslated;
+        }
 
         // 2. Fallback: translate line by line while preserving line endings and indentation
         var lines = raw.Split('\n');
@@ -317,7 +333,14 @@ internal static class LocalizationEngine
             }
         }
 
-        return changed ? string.Join("\n", lines) : raw;
+        string result = changed ? string.Join("\n", lines) : raw;
+        if (canCacheBlock)
+        {
+            if (_resultCache.Count >= MaxResultCache)
+                _resultCache.Clear();
+            _resultCache[raw] = result;
+        }
+        return result;
     }
 
     public static string FormatMoonName(string rawMoon)
@@ -383,15 +406,85 @@ internal static class LocalizationEngine
         if (trimmed.Length == 0)
             return clean;
 
+        if (_resultCache.TryGetValue(clean, out var cachedLine))
+        {
+            if (CountCache) System.Threading.Interlocked.Increment(ref Hits);
+            return cachedLine;
+        }
+        if (CountCache) System.Threading.Interlocked.Increment(ref Misses);
+
+        string computed;
         // Moon line check
         string moonFormatted = FormatMoonName(clean);
         if (!string.Equals(moonFormatted, clean, StringComparison.Ordinal))
-            return moonFormatted;
+        {
+            computed = moonFormatted;
+        }
+        else
+        {
+            string translated = TranslateCore(trimmed);
+            computed = string.Equals(translated, trimmed, StringComparison.Ordinal)
+                ? clean
+                : PreserveOuterWhitespace(clean, trimmed, translated);
+        }
 
-        string translated = TranslateCore(trimmed);
-        return string.Equals(translated, trimmed, StringComparison.Ordinal)
-            ? clean
-            : PreserveOuterWhitespace(clean, trimmed, translated);
+        if (_resultCache.Count >= MaxResultCache)
+            _resultCache.Clear();
+        _resultCache[clean] = computed;
+        return computed;
+    }
+
+    internal static string BuildPriorityPrewarmChars(int maxChars = 1600)
+    {
+        if (maxChars <= 0)
+            return string.Empty;
+
+        var seen = new HashSet<char>();
+        var sb = new StringBuilder(Math.Min(maxChars, 1600));
+
+        void CollectFrom(string? text)
+        {
+            if (string.IsNullOrEmpty(text) || sb.Length >= maxChars)
+                return;
+
+            for (int i = 0; i < text!.Length && sb.Length < maxChars; i++)
+            {
+                char c = text[i];
+                if (c >= '\u2000' && seen.Add(c))
+                    sb.Append(c);
+            }
+        }
+
+        // Pass 1: highest priority short UI / HUD / Terminal / Store / Moon / Control-tip strings
+        foreach (var val in _actions.Values)
+        {
+            CollectFrom(val);
+            if (sb.Length >= maxChars)
+                return sb.ToString();
+        }
+
+        foreach (var val in _exactMap.Values)
+        {
+            if (val != null && val.Length <= 48)
+            {
+                CollectFrom(val);
+                if (sb.Length >= maxChars)
+                    return sb.ToString();
+            }
+        }
+
+        // Pass 2: remaining dictionary entries (longer terminal descriptions / lore / mod UI)
+        foreach (var val in _exactMap.Values)
+        {
+            if (val != null && val.Length > 48)
+            {
+                CollectFrom(val);
+                if (sb.Length >= maxChars)
+                    return sb.ToString();
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static string TranslateCore(string trimmed)

@@ -47,6 +47,7 @@ internal sealed class SceneTextureScanner : IDisposable
     private IEnumerator<bool>? _enumerator;
 
     public string ScopeLabel { get; }
+    public bool IsAllLoadedScenes => _allLoadedScenes;
 
     public SceneTextureScanner(
         Action<Renderer> onRenderer,

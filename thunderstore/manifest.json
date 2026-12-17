@@ -1,6 +1,6 @@
 {
   "name": "LethalChinese",
-  "version_number": "0.1.3",
+  "version_number": "0.1.4",
   "website_url": "https://github.com/AlanCratys/LethalChinese-V81-Releases",
   "description": "V81 纯客户端简繁汉化：界面、终端、按键提示与 35 张中文贴图，内置离线霞鹜文楷。Client-side Chinese UI, terminal and textures for V81, with an offline font.",
   "dependencies": [

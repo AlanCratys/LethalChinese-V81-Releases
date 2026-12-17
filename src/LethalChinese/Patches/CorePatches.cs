@@ -46,6 +46,8 @@ internal static class CorePatches
         PatchMethod(harmony, typeof(TextMesh).GetProperty(nameof(TextMesh.text))?.GetSetMethod(), prefix: nameof(TextMeshSetPrefix));
         PatchMethod(harmony, typeof(TMP_FontAsset).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), postfix: nameof(TmpFontAssetAwakePostfix));
         PatchMethod(harmony, typeof(TMP_SelectionCaret).GetMethod(nameof(TMP_SelectionCaret.Cull), BindingFlags.Instance | BindingFlags.Public), prefix: nameof(TmpSelectionCaretCullPrefix));
+        PatchMethod(harmony, typeof(CanvasUpdateRegistry).GetMethod(nameof(CanvasUpdateRegistry.RegisterCanvasElementForGraphicRebuild), BindingFlags.Static | BindingFlags.Public), prefix: nameof(RegisterCanvasGraphicRebuildPrefix));
+        PatchMethod(harmony, typeof(CanvasUpdateRegistry).GetMethod(nameof(CanvasUpdateRegistry.TryRegisterCanvasElementForGraphicRebuild), BindingFlags.Static | BindingFlags.Public), prefix: nameof(TryRegisterCanvasGraphicRebuildPrefix));
 
         // 2. Targeted Interaction & HUD hooks (catches what TMP_Text.set_text misses or mutates)
         PatchMethod(harmony, typeof(PlayerControllerB).GetMethod("SetHoverTipAndCurrentInteractTrigger", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), postfix: nameof(HoverTipPostfix));
@@ -197,6 +199,23 @@ internal static class CorePatches
             return false;
         }
 
+        return true;
+    }
+
+    private static bool RegisterCanvasGraphicRebuildPrefix(ICanvasElement element)
+    {
+        if (element is TMP_SelectionCaret && CanvasUpdateRegistry.IsRebuildingGraphics())
+            return false;
+        return true;
+    }
+
+    private static bool TryRegisterCanvasGraphicRebuildPrefix(ICanvasElement element, ref bool __result)
+    {
+        if (element is TMP_SelectionCaret && CanvasUpdateRegistry.IsRebuildingGraphics())
+        {
+            __result = false;
+            return false;
+        }
         return true;
     }
 
@@ -748,7 +767,7 @@ internal static class CorePatches
             return;
 
         if (LethalChineseConfig.EnableWeatheredTextures.Value)
-            TextureEngine.ApplyToHierarchy(__instance.transform);
+            TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
 
         var triggers = __instance.GetComponentsInChildren<InteractTrigger>(true);
         for (int i = 0; i < triggers.Length; i++)
@@ -769,7 +788,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
             return;
 
-        TextureEngine.ApplyToHierarchy(__instance.transform);
+        TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
     }
 
     private static void StartOfRoundStartPostfix()
@@ -994,7 +1013,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
             return;
 
-        TextureEngine.ApplyToFireExitDoor(__instance);
+        TextureEngine.EnqueueFireExitDoor(__instance);
     }
 
     private static void SpawnUnlockablePostfix(StartOfRound __instance, int unlockableIndex)
@@ -1003,7 +1022,7 @@ internal static class CorePatches
             return;
 
         if (__instance.SpawnedShipUnlockables.TryGetValue(unlockableIndex, out var go) && go != null)
-            TextureEngine.ApplyToHierarchy(go.transform);
+            TextureEngine.ApplyToHierarchy(go.transform, checkFireExitDoors: false);
     }
 
     private static void AutoParentToShipAwakePostfix(AutoParentToShip __instance)
@@ -1011,7 +1030,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
             return;
 
-        TextureEngine.ApplyToHierarchy(__instance.transform);
+        TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
     }
 
     private static void PlayerControllerStartPostfix(PlayerControllerB __instance)
@@ -1027,7 +1046,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || player == null)
             return;
 
-        TextureEngine.ApplyToHierarchy(player.transform);
+        TextureEngine.ApplyToPlayerBadges(player);
     }
 
     private static void SandSpiderStartPostfix(SandSpiderAI __instance)

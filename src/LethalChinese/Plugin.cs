@@ -59,11 +59,13 @@ public sealed class Plugin : BaseUnityPlugin
         MissingText.Flush();
         PerformanceLog.Tick();
         TextureEngine.Tick();
+        FontEngine.TickPrewarm();
     }
 
     private void OnDestroy()
     {
         IsShuttingDown = true;
+        FontEngine.ShutdownPrewarm();
         MissingText.Flush(force: true);
         PerformanceLog.Stop();
         ChatImeCompat.Shutdown();

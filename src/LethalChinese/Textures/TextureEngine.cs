@@ -127,6 +127,7 @@ internal static class TextureEngine
 
     // Frame-budgeted scanner state
     private static SceneTextureScanner? _activeScanner;
+    internal static bool IsScanActive => _activeScanner != null;
     private static bool _rescanAllQueued;
     private static int _scanDeferUntilFrame = -1;
     private static int _lastPumpFrame = -1;
@@ -134,6 +135,12 @@ internal static class TextureEngine
     private static bool _cleanupPendingBeforeScan;
     private static int _scanReplacedCount;
     private static int _scanFireExitCount;
+
+    // Deferred fire-exit door queue (avoids heavy work inside EntranceTeleport.Awake and Track-B -> Track-A churn)
+    private static readonly Queue<EntranceTeleport> DeferredFireExitDoors = new();
+    private static readonly HashSet<int> QueuedFireExitDoorIds = new();
+    private static int _deferredDoorMinFrame = -1;
+    private const int MaxDeferredDoorsPerFrame = 2;
 
     public static void Initialize(string pluginRoot)
     {
@@ -154,6 +161,9 @@ internal static class TextureEngine
         SceneManager.sceneUnloaded -= OnSceneUnloaded;
         CancelActiveScan();
         _rescanAllQueued = false;
+        DeferredFireExitDoors.Clear();
+        QueuedFireExitDoorIds.Clear();
+        _deferredDoorMinFrame = -1;
 
         foreach (var state in RendererStates.Values)
         {
@@ -225,6 +235,9 @@ internal static class TextureEngine
     {
         bool hadScan = _activeScanner != null || _rescanAllQueued;
         CancelActiveScan();
+        DeferredFireExitDoors.Clear();
+        QueuedFireExitDoorIds.Clear();
+        _deferredDoorMinFrame = -1;
         PruneDestroyedStates();
         if (hadScan && CanRun())
             StartBudgetedScan(specificScene: null);
@@ -247,17 +260,39 @@ internal static class TextureEngine
     /// </summary>
     public static void Tick()
     {
-        if (_activeScanner == null)
+        if (_activeScanner == null && DeferredFireExitDoors.Count == 0)
             return;
 
         if (!CanRun())
         {
             CancelActiveScan();
             _rescanAllQueued = false;
+            DeferredFireExitDoors.Clear();
+            QueuedFireExitDoorIds.Clear();
+            _deferredDoorMinFrame = -1;
             return;
         }
 
         int frame = Time.frameCount;
+        if (DeferredFireExitDoors.Count > 0 && frame >= _deferredDoorMinFrame)
+        {
+            int processed = 0;
+            while (DeferredFireExitDoors.Count > 0 && processed < MaxDeferredDoorsPerFrame)
+            {
+                var door = DeferredFireExitDoors.Dequeue();
+                if (door == null || !door.gameObject.activeInHierarchy)
+                    continue;
+                QueuedFireExitDoorIds.Remove(door.GetInstanceID());
+                ApplyToFireExitDoor(door);
+                processed++;
+            }
+            if (DeferredFireExitDoors.Count == 0)
+                QueuedFireExitDoorIds.Clear();
+        }
+
+        if (_activeScanner == null)
+            return;
+
         if (frame <= _scanDeferUntilFrame || frame == _lastPumpFrame)
             return;
 
@@ -308,10 +343,10 @@ internal static class TextureEngine
             return;
 
         PruneStatesOncePerFrame();
-        ApplyToHierarchy(obj.transform);
+        ApplyToHierarchy(obj.transform, checkFireExitDoors: false);
     }
 
-    public static void ApplyToHierarchy(Transform? root)
+    public static void ApplyToHierarchy(Transform? root, bool checkFireExitDoors = true)
     {
         if (!CanRun() || root == null)
             return;
@@ -326,7 +361,8 @@ internal static class TextureEngine
                 var r = HierarchyRenderersScratch[i];
                 if (r == null) continue;
                 ApplyToRenderer(r, cacheUnchanged: false);
-                FireExitSignService.TryApplyToDoorRenderer(r);
+                if (checkFireExitDoors)
+                    FireExitSignService.TryApplyToDoorRenderer(r);
             }
         }
         finally
@@ -345,6 +381,18 @@ internal static class TextureEngine
             ApplyToRenderer(player.playerBadgeMesh.GetComponent<Renderer>(), cacheUnchanged: false);
         if (player.playerBetaBadgeMesh != null)
             ApplyToRenderer(player.playerBetaBadgeMesh, cacheUnchanged: false);
+    }
+
+    public static void EnqueueFireExitDoor(EntranceTeleport? door)
+    {
+        if (!CanRun() || door == null || door.entranceId == 0)
+            return;
+
+        if (QueuedFireExitDoorIds.Add(door.GetInstanceID()))
+        {
+            DeferredFireExitDoors.Enqueue(door);
+            _deferredDoorMinFrame = Math.Max(_deferredDoorMinFrame, Time.frameCount + 1);
+        }
     }
 
     public static void ApplyToFireExitDoor(EntranceTeleport? door)
@@ -413,6 +461,15 @@ internal static class TextureEngine
 
     private static void StartBudgetedScan(Scene? specificScene)
     {
+        // Debounce duplicate AllLoadedScenes requests during moon landing (4 hooks fire within <1s).
+        if (specificScene == null && _activeScanner != null && _activeScanner.IsAllLoadedScenes)
+        {
+            if (Time.frameCount <= _scanDeferUntilFrame)
+                return;
+            _rescanAllQueued = true;
+            return;
+        }
+
         CancelActiveScan();
         _activeScanner = new SceneTextureScanner(OnScanRenderer, OnScanActiveDoor, specificScene);
         _cleanupPendingBeforeScan = true;

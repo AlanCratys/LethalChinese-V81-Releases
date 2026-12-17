@@ -1,3 +1,10 @@
+# 0.1.4
+
+- 优化中文字体图集与后台预热机制，显著改善首次打开或切换终端页面、HUD 与表情轮盘时的卡顿。
+- 优化多行文本翻译缓存、降落星球时的场景贴图扫描与船内换装刷新，减少掉帧与消防出口标牌闪烁，并修复终端输入光标偶发报错。
+- Improved Chinese font atlas sizing and background prewarming to reduce first-time stutter when switching terminal pages or opening HUD/wheels.
+- Added multiline translation caching, smoothed landing texture scans and suit switches, reduced fire-exit sign flicker, and fixed an occasional terminal caret error.
+
 # 0.1.3
 
 - 精简安装包，源码和构建工具移至 GitHub。游戏功能和配置保持不变。

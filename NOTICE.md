@@ -6,5 +6,5 @@ Game and mod strings are used as matching keys. Rights to third-party game conte
 
 AI 辅助开发声明 / AI disclosure — ALAN_TEAM 使用 AI 辅助编写代码、文档、图标与离线测试。
 
-Corresponding source for 0.1.3 (free download via Code → Download ZIP)
-https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.3
+Corresponding source for 0.1.4 (free download via Code → Download ZIP)
+https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.4

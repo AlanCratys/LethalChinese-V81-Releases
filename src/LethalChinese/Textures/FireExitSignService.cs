@@ -58,9 +58,14 @@ internal static class FireExitSignService
     private static Material? _litLabelMaterial;
     private static Material? _hiddenSubmeshMaterial;
     private static Texture2D? _transparentMaskTex;
+    private static Shader? _hdrpLitShader;
+    private static int _cachedTeleportsFrame = -1;
+    private static EntranceTeleport[]? _cachedTeleports;
 
     public static void PruneDestroyed()
     {
+        _cachedTeleports = null;
+        _cachedTeleportsFrame = -1;
         for (int i = TrackedFallbacks.Count - 1; i >= 0; i--)
         {
             var fb = TrackedFallbacks[i];
@@ -125,6 +130,9 @@ internal static class FireExitSignService
         _litLabelMaterial = null;
         _hiddenSubmeshMaterial = null;
         _transparentMaskTex = null;
+        _hdrpLitShader = null;
+        _cachedTeleports = null;
+        _cachedTeleportsFrame = -1;
     }
 
     /// <summary>
@@ -850,7 +858,13 @@ internal static class FireExitSignService
     {
         float bestSq = maxDist * maxDist;
         EntranceTeleport? best = null;
-        var all = UnityEngine.Object.FindObjectsByType<EntranceTeleport>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        int frame = Time.frameCount;
+        if (_cachedTeleportsFrame != frame || _cachedTeleports == null)
+        {
+            _cachedTeleports = UnityEngine.Object.FindObjectsByType<EntranceTeleport>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            _cachedTeleportsFrame = frame;
+        }
+        var all = _cachedTeleports;
         for (int i = 0; i < all.Length; i++)
         {
             var et = all[i];
@@ -985,6 +999,14 @@ internal static class FireExitSignService
         return mr;
     }
 
+    private static Shader? GetHdrpLitShader()
+    {
+        if (_hdrpLitShader != null)
+            return _hdrpLitShader;
+        _hdrpLitShader = Shader.Find("HDRP/Lit") ?? Shader.Find("Standard");
+        return _hdrpLitShader;
+    }
+
     public static Material? GetOrCreateLabelMaterial()
     {
         if (_litLabelMaterial != null)
@@ -995,7 +1017,7 @@ internal static class FireExitSignService
         if (tex == null)
             return null;
 
-        var shader = Shader.Find("HDRP/Lit") ?? Shader.Find("Standard");
+        var shader = GetHdrpLitShader();
         if (shader == null)
             return null;
 
@@ -1028,7 +1050,7 @@ internal static class FireExitSignService
         if (_hiddenSubmeshMaterial != null)
             return _hiddenSubmeshMaterial;
 
-        var shader = Shader.Find("HDRP/Lit") ?? Shader.Find("Standard");
+        var shader = GetHdrpLitShader();
         if (shader == null)
             return null;
 
