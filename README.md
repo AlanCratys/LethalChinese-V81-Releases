@@ -61,7 +61,7 @@ BepInEx/config/ALAN_TEAM.LethalChinese.cfg
 | 分组 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | 外观与语言 | `ChineseVariant` | `Simplified` | `Simplified`（简体中文）/ `Traditional`（繁體中文），实时生效 |
-| 外观与语言 | `FontFileName` | `LXGWWenKai-Regular.ttf` | 默认使用内置离线霞鹜文楷；也可选 `AutoKai`、`SystemDefault` 或自定义字体 |
+| 外观与语言 | `FontFileName` | `WenKaiV81-Regular.ttf` | 默认使用内置精简离线楷体；也可选 `AutoKai`、`SystemDefault` 或自定义字体 |
 | 外观与语言 | `MoonNameStyle` | `EnglishFirst` | `EnglishFirst`（如 `41 Experimentation (实验)`）/ `ChineseOnly`（`41 实验`） |
 | 贴图与视觉 | `EnableWeatheredTextures` | `true` | 开关 35 张中文贴图（修改后需重启）；关闭则保留原版英文贴图 |
 | 第三方兼容 | `EnableModCompat` | `true` | 开关内置第三方模组纯反射兼容层（修改后需重启） |
@@ -86,7 +86,7 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 <summary><strong>漏翻反馈与常见问题</strong></summary>
 
 - **提交漏翻报告**：在 `[Diagnostics]` 开启 `CollectMissing = true`，进游戏触发未汉化界面后，将生成的 `BepInEx/config/LethalChinese.missing-report.json`（已自动过滤玩家昵称、聊天、输入框、敏感词与预制体占位符）附到 [GitHub Issues](https://github.com/AlanCratys/LethalChinese-V81-Releases/issues) 即可。维护者可通过 `python scripts/collect_missing.py --report <文件路径>` 直接审校合入。
-- **字体回退与排查**：已有旧配置档若想改用内置离线字体，可将 `FontFileName` 设为 `LXGWWenKai-Regular.ttf`；如遇个别环境缺字，可先切换 `SystemDefault` 排查，并在仅启用 `BepInExPack` + `LethalChinese` 的配置档复现。
+- **字体回退与排查**：已有旧配置档若想改用内置离线字体，可将 `FontFileName` 设为 `WenKaiV81-Regular.ttf`（旧值 `LXGWWenKai-Regular.ttf` 也会自动兼容）；如遇个别环境缺字，可先切换 `SystemDefault` 排查，并在仅启用 `BepInExPack` + `LethalChinese` 的配置档复现。
 
 </details>
 

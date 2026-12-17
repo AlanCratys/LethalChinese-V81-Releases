@@ -699,6 +699,12 @@ internal static class TextureEngine
             return null;
 
         string path = Path.Combine(_texturesDir, fileName);
+        if (!File.Exists(path) && fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            string jpgPath = Path.ChangeExtension(path, ".jpg");
+            if (File.Exists(jpgPath))
+                path = jpgPath;
+        }
         if (!File.Exists(path))
         {
             FailedTextures.Add(fileName);

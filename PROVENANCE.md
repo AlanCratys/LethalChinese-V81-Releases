@@ -8,16 +8,17 @@ ALAN_TEAM 的 core.json、terminal.json、mod-compat.cfg 由本项目脚本和�
 
 ## 图片
 
-本版使用 35 张已有的本地自烘焙成品，文件 SHA-256 清单见 Source/texture-hashes.json（仓库根目录为 texture-hashes.json）。未重新生成图片。0.1.1 仅对能缩小的 PNG 重压缩原始 IDAT 数据；35 张的尺寸、完整 RGBA 像素及色彩与透明度元数据已和 v0.1.0 比对无差异。源码目录不重复包含贴图；从发布包重建请依 BUILD.md 使用运行时的同一份资源。
+本版使用 35 张本地自烘焙成品，文件 SHA-256 清单见仓库根目录 texture-hashes.json。0.1.4 对 35 张贴图做了分发瘦身：15 张不含透明通道的大尺寸做旧贴图转为 4:4:4 高质量 JPEG（Q90），19 张透明或扁平贴图压为 256 色 PNG-8，FireExitLabel.png 保留无损 RGBA PNG；全部保持原始像素分辨率不变。源码目录不重复包含贴图；从发布包重建请依 BUILD.md 使用运行时的同一份资源。
 
 - 早期本机处理的 8 张为 StopSign、YieldSign、FireExitLabel、YellowMineDoor、PowerBox、AirhornTexLocalized、SodaCanTex1Localized、ToiletPaperTexLocalized。前五张曾在本地 LC Chinese Project 工作目录制作后转入。无法逐层区分的底图一并保留上游署名。
 - 其余 27 张的底图来自 [LC Chinese Project 的中文贴图目录](https://github.com/Auuueser/LC-Chinese-Project/tree/4077eea344d5bebd1ebd9c233422b0d41f3159b2/assets/textures/zh-CN/Texture)。本地在既有图稿上进行材质、纸张、织物或屏幕效果烘焙。历史处理工具见 scripts/bake_all_textures.py，切勿在成品上重复执行。链接指向可查的同期上游版本，未声称逐张还原当时工作区的中间文件。
-- 保留 Auuueser 的 MIT 声明、同期 THIRD_PARTY_LICENSES.md 和 OFL-1.1.txt。上游声明所列的其他依赖仅供归属参考。本包仅分发原样的开源霞鹜文楷 Regular，不分发商业字库、语音模型、Emoji 图集或其他汉化程序。
+- 保留 Auuueser 的 MIT 声明、同期 THIRD_PARTY_LICENSES.md 和 OFL-1.1.txt。上游声明所列的其他依赖仅供归属参考。本包仅分发基于开源霞鹜文楷 Regular v1.530 精简重命名的 WenKaiV81-Regular.ttf（SIL OFL 1.1），不分发商业字库、语音模型、Emoji 图集或其他汉化程序。
 
 原程序 GPL 许可与外部素材许可分别适用。本包不代表上游项目或游戏官方。
 
 ## 随包字体
 
-- [LXGW WenKai Regular v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530)，原始文件 LXGWWenKai-Regular.ttf，未修改、未重命名。
-- 官方 SHA-256：2D73EEA94AD808999D90C0000C239A84A33B09D4BC6AB6C5B8BBF1EDA8A7FC8B。
-- 原始 SIL OFL 1.1 许可证及版权声明见 licenses/LXGW-WenKai-v1.530-OFL.txt。字体只在包的运行时 assets/fonts 中存放一份。
+- 源自 [LXGW WenKai Regular v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530)（原始 SHA-256：`2D73EEA94AD808999D90C0000C239A84A33B09D4BC6AB6C5B8BBF1EDA8A7FC8B`）。
+- 0.1.4 使用 `fontTools.subset` 保留全部简繁译文、GB2312、Big5 常用字、ASCII 与终端制表符（共 9,350 字形），并按 SIL OFL 1.1 保留字体名称（RFN）条款重命名为 `WenKaiV81-Regular.ttf`（家族名 `WenKai V81`，不含保留名称）。
+- 精简后 SHA-256：`B00F60596B2ADB41FE28304000E209E5A270EFBF8276C42E0FC1B7932C3D3BD0`。
+- 原始 SIL OFL 1.1 许可证及版权声明见 `licenses/LXGW-WenKai-v1.530-OFL.txt`。字体只在包的运行时 `assets/fonts` 中存放一份。

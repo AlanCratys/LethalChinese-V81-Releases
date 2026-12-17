@@ -21,7 +21,7 @@ public enum MoonNameStyle
 
 internal static class LethalChineseConfig
 {
-    public const string DefaultFontName = "LXGWWenKai-Regular.ttf";
+    public const string DefaultFontName = "WenKaiV81-Regular.ttf";
 
     public static ConfigEntry<ChineseVariant> Variant { get; private set; } = null!;
     public static ConfigEntry<bool> CollectMissing { get; private set; } = null!;
@@ -60,7 +60,7 @@ internal static class LethalChineseConfig
             "FontFileName",
             DefaultFontName,
             new ConfigDescription(
-                "（仅客户端，默认 LXGWWenKai-Regular.ttf）新配置使用随包霞鹜文楷，无需下载。AutoKai 启动时优先使用本机华文楷体，缺失时使用授权源或霞鹜文楷；SystemDefault 使用系统默认字体；也可选择 assets/fonts/ 中放入的 .ttf/.otf/.ttc 字体。切换普通字体实时生效，切回 AutoKai 后重启生效。",
+                "（仅客户端，默认 WenKaiV81-Regular.ttf）新配置使用随包精简离线楷体（覆盖简繁常用字与全部译文），无需下载。AutoKai 启动时优先使用本机华文楷体，缺失时使用授权源或完整版霞鹜文楷；SystemDefault 使用系统默认字体；也可选择 assets/fonts/ 中放入的 .ttf/.otf/.ttc 字体。切换普通字体实时生效，切回 AutoKai 后重启生效。",
                 availableFonts.Count > 0 ? new AcceptableValueList<string>(availableFonts.ToArray()) : null));
 
         MoonStyle = config.Bind(

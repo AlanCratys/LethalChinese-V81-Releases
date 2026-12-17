@@ -96,5 +96,6 @@
     <None Include="$(RepoRoot)\assets\locales\**\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="assets\locales" />
     <None Include="$(RepoRoot)\assets\locales\**\*.cfg" CopyToOutputDirectory="PreserveNewest" LinkBase="assets\locales" />
     <None Include="$(RepoRoot)\assets\textures\*.png" CopyToOutputDirectory="PreserveNewest" LinkBase="assets\textures" />
+    <None Include="$(RepoRoot)\assets\textures\*.jpg" CopyToOutputDirectory="PreserveNewest" LinkBase="assets\textures" />
   </ItemGroup>
 </Project>

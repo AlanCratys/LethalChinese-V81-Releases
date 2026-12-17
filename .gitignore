@@ -16,9 +16,10 @@ lib/
 
 /artifacts/
 /assets/fonts/*
-!/assets/fonts/LXGWWenKai-Regular.ttf
+!/assets/fonts/WenKaiV81-Regular.ttf
 /assets/textures/*
 !/assets/textures/*.png
+!/assets/textures/*.jpg
 **/chn-core.json
 **/chn-regex.cfg
 __pycache__/

@@ -16,7 +16,7 @@ if texture_stage.exists():
     shutil.rmtree(texture_stage)
 for file,expected in textures.items():
     path=Path(file)
-    if path.is_absolute() or '..' in path.parts or path.suffix.lower()!='.png':
+    if path.is_absolute() or '..' in path.parts or path.suffix.lower() not in ('.png', '.jpg'):
         raise ValueError(file)
     rel='assets/textures/'+file
     original=root/rel
@@ -27,23 +27,30 @@ for file,expected in textures.items():
     target=texture_stage/file
     target.parent.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(original,target)
-font_name='LXGWWenKai-Regular.ttf'
+font_name='WenKaiV81-Regular.ttf'
 font_path='assets/fonts/'+font_name
 runtime_font='BepInEx/plugins/LethalChinese/'+font_path
-expected_font='2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b'
+expected_font='b00f60596b2adb41fe28304000e209e5a270efbf8276c42e0fc1b7932c3d3bd0'
 font=root/font_path
 if not font.is_file():
     font=root.parent/runtime_font
 if not font.is_file() or hashlib.sha256(font.read_bytes()).hexdigest()!=expected_font:
-    raise ValueError('Missing or modified official LXGW WenKai Regular v1.530')
+    raise ValueError('Missing or modified WenKaiV81-Regular.ttf CJK subset font')
 ofl=root/'licenses/LXGW-WenKai-v1.530-OFL.txt'
 if not ofl.is_file() or hashlib.sha256(ofl.read_bytes()).hexdigest()!='1a25e35da1031c6c3436fde545bb9cb5aca954e9873afe510c834b8b79bd21a0':
     raise ValueError('Missing or modified LXGW WenKai v1.530 upstream OFL notice')
 font_stage=root/'artifacts/font'
+if font_stage.exists():
+    shutil.rmtree(font_stage)
 font_stage.mkdir(exist_ok=True,parents=True)
 shutil.copyfile(font,font_stage/font_name)
 run('tcli','build')
 z=root/'dist'/f"ALAN_TEAM-{meta['name']}-{meta['version_number']}.zip"
+z_opt=z.with_suffix('.opt.zip')
+with zipfile.ZipFile(z,'r') as src_z, zipfile.ZipFile(z_opt,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as dst_z:
+    for info in src_z.infolist():
+        dst_z.writestr(info, src_z.read(info.filename), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+shutil.move(str(z_opt), str(z))
 with zipfile.ZipFile(z) as f:
     assert f.testzip() is None
     m=json.loads(f.read('manifest.json').decode('utf-8-sig'))
@@ -62,7 +69,7 @@ with zipfile.ZipFile(z) as f:
     assert len(textures)==35
     assert not any(p.startswith('Source/assets/textures/') for p in names)
     assert {p.removeprefix('BepInEx/plugins/LethalChinese/assets/textures/') for p in names
-            if p.startswith('BepInEx/plugins/LethalChinese/assets/textures/') and p.lower().endswith('.png')}==set(textures)
+            if p.startswith('BepInEx/plugins/LethalChinese/assets/textures/') and p.lower().endswith(('.png', '.jpg'))}==set(textures)
     for file,expected in textures.items():
         assert hashlib.sha256(f.read("BepInEx/plugins/LethalChinese/assets/textures/"+file)).hexdigest()==expected
     for n in ["licenses/LC-Chinese-MIT.txt","licenses/THIRD_PARTY_LICENSES.md","licenses/OFL-1.1.txt","licenses/LXGW-WenKai-v1.530-OFL.txt"]:

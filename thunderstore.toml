@@ -42,8 +42,8 @@ source = "./artifacts/textures"
 target = "BepInEx/plugins/LethalChinese/assets/textures"
 
 [[build.copy]]
-source = "./artifacts/font/LXGWWenKai-Regular.ttf"
-target = "BepInEx/plugins/LethalChinese/assets/fonts/LXGWWenKai-Regular.ttf"
+source = "./artifacts/font/WenKaiV81-Regular.ttf"
+target = "BepInEx/plugins/LethalChinese/assets/fonts/WenKaiV81-Regular.ttf"
 
 [[build.copy]]
 source = "./licenses"

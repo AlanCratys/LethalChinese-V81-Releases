@@ -60,6 +60,13 @@ internal static class FontEngine
 
         var requested = LethalChineseConfig.FontName?.Value ?? LethalChineseConfig.DefaultFontName;
         var fontPath = requested == "AutoKai" ? StartupFont.Selected : Path.Combine(_pluginRoot, "assets", "fonts", requested);
+        if (string.Equals(requested, "LXGWWenKai-Regular.ttf", StringComparison.OrdinalIgnoreCase) &&
+            (fontPath == null || !File.Exists(fontPath)))
+        {
+            var bundledSubset = Path.Combine(_pluginRoot, "assets", "fonts", LethalChineseConfig.DefaultFontName);
+            if (File.Exists(bundledSubset))
+                fontPath = bundledSubset;
+        }
 
         TMP_FontAsset? loaded = null;
         if (requested == "SystemDefault" || fontPath == null) loaded = _systemFallback;

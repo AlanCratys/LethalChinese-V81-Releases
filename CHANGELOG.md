@@ -2,8 +2,10 @@
 
 - 优化中文字体图集与后台预热机制，显著改善首次打开或切换终端页面、HUD 与表情轮盘时的卡顿。
 - 优化多行文本翻译缓存、降落星球时的场景贴图扫描与船内换装刷新，减少掉帧与消防出口标牌闪烁，并修复终端输入光标偶发报错。
+- 压缩 35 张本地化贴图并内置精简版离线楷体（`WenKaiV81-Regular.ttf`，覆盖简繁常用字与全部译文，旧配置无缝兼容），大幅缩小约 80% 安装包体积，下载与启动更快。
 - Improved Chinese font atlas sizing and background prewarming to reduce first-time stutter when switching terminal pages or opening HUD/wheels.
 - Added multiline translation caching, smoothed landing texture scans and suit switches, reduced fire-exit sign flicker, and fixed an occasional terminal caret error.
+- Compressed the 35 localized textures and bundled a CJK-subset offline Kai font (`WenKaiV81-Regular.ttf`, keeping existing configs compatible), cutting archive size by ~80% for faster downloads and startup.
 
 # 0.1.3
 
