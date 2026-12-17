@@ -769,18 +769,10 @@ internal static class CorePatches
         if (LethalChineseConfig.EnableWeatheredTextures.Value)
             TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
 
-        var triggers = __instance.GetComponentsInChildren<InteractTrigger>(true);
-        for (int i = 0; i < triggers.Length; i++)
-        {
-            var tr = triggers[i];
-            if (tr == null) continue;
-            if (!string.IsNullOrEmpty(tr.hoverTip))
-                tr.hoverTip = DynamicTranslator.TranslateControlTip(tr.hoverTip);
-            if (!string.IsNullOrEmpty(tr.disabledHoverTip))
-                tr.disabledHoverTip = DynamicTranslator.TranslateControlTip(tr.disabledHoverTip);
-            if (!string.IsNullOrEmpty(tr.holdTip))
-                tr.holdTip = DynamicTranslator.TranslateControlTip(tr.holdTip);
-        }
+        // Never mutate InteractTrigger.hoverTip / disabledHoverTip / holdTip here:
+        // vanilla uses "[LMB]" as a runtime interact-key placeholder replaced by
+        // PlayerControllerB.SetHoverTipAndCurrentInteractTrigger (e.g. "[E]"),
+        // after which HoverTipPostfix translates cursorTip.text in the display layer.
     }
 
     private static void VehicleDestroyCarPostfix(VehicleController __instance)

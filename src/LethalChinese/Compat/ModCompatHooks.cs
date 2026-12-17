@@ -400,6 +400,41 @@ internal static class ModCompatHooks
         TranslateTmpComponent(mm.tipTextHostSettings);
     }
 
+    // Start runs after BepInEx has loaded optional plugins, including late-loaded HostingUI.
+    internal static void InstallLobbyPasswordHooks(Harmony harmony)
+    {
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value) return;
+        TryPatch(harmony, "LobbyImprovements.HostingUI", "MenuManager_Awake",
+            postfix: nameof(LobbyHostPasswordPostfix));
+        TryPatch(harmony, "LobbyImprovements.HostingUI", "MM_DisplayMenuNotification",
+            postfix: nameof(LobbyJoinPasswordPostfix));
+    }
+
+    private static void LobbyHostPasswordPostfix(MenuManager __0)
+    {
+        if (Plugin.IsShuttingDown || !__0 || !__0.HostSettingsScreen) return;
+        SetPasswordHint(__0.HostSettingsScreen.transform, "LIPanel_Host/ServerPasswordField", false);
+    }
+
+    // LobbyImprovements 1.1.5 checks the English suffix to create its retry controls.
+    // Localize only after that check, never through the global translation table.
+    private static void LobbyJoinPasswordPostfix(MenuManager __0)
+    {
+        if (Plugin.IsShuttingDown || !__0 || !__0.menuNotificationText || !__0.menuNotification) return;
+        var label = __0.menuNotificationText;
+        string original = label.text;
+        string translated = LobbyPasswordText.Notification(original);
+        if (translated == original) return;
+        label.text = translated;
+        SetPasswordHint(__0.menuNotification.transform, "Panel/ServerPasswordField", true);
+    }
+
+    private static void SetPasswordHint(Transform root, string path, bool joining)
+    {
+        var hint = root.Find(path + "/Text Area/Placeholder")?.GetComponent<TMP_Text>();
+        if (hint != null) hint.text = LobbyPasswordText.Hint(joining);
+    }
+
     private static void MoreCompanyCrewCountPostfix()
     {
         if (Plugin.IsShuttingDown)

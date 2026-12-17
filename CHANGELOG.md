@@ -1,3 +1,10 @@
+# 0.1.5
+
+- 修复巡航车等交互提示提前将 `[LMB]` 译为 `[左键]` 导致未能显示真实交互键（默认 `[E]`）的问题，并将 `Eject` 简繁译名统一为 `弹射` / `彈射`。
+- 新增 `LobbyImprovements` 房间密码保护弹窗、密码错误提示及建房/加入占位符的简繁汉化，保留原版密码重试流程与已有输入内容。
+- Fixed Cruiser and vehicle interact prompts displaying `[左键]` instead of the actual interact key (default `[E]`), and unified `Eject` to `弹射` / `彈射`.
+- Added Simplified and Traditional Chinese localization for `LobbyImprovements` password protection dialogs, error prompts, and lobby placeholders while preserving retry behavior.
+
 # 0.1.4
 
 - 优化中文字体图集与后台预热机制，显著改善首次打开或切换终端页面、HUD 与表情轮盘时的卡顿。

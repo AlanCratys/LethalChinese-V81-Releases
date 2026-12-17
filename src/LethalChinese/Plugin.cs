@@ -50,8 +50,12 @@ public sealed class Plugin : BaseUnityPlugin
             $"variant={LethalChineseConfig.Variant.Value}, font={LethalChineseConfig.FontName.Value}).");
     }
 
-    private void Start() => PerformanceLog.Start(Config.Bind("Diagnostics", "PerformanceLogDirectory", "",
-        "Local CSV output folder. Empty disables diagnostics. Restart after changing.\n[中文] （本地性能诊断，修改后重启生效，默认留空禁用）帧耗时 CSV 日志输出目录；填入有效文件夹路径后启用本地性能采样，留空则不采集。").Value);
+    private void Start()
+    {
+        ModCompatHooks.InstallLobbyPasswordHooks(HarmonyInstance);
+        PerformanceLog.Start(Config.Bind("Diagnostics", "PerformanceLogDirectory", "",
+            "Local CSV output folder. Empty disables diagnostics. Restart after changing.\n[中文] （本地性能诊断，修改后重启生效，默认留空禁用）帧耗时 CSV 日志输出目录；填入有效文件夹路径后启用本地性能采样，留空则不采集。").Value);
+    }
 
     private void Update()
     {

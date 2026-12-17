@@ -46,6 +46,18 @@ foreach (bool tw in new[] { false, true, false })
 {
     LethalChineseConfig.IsTraditional = tw;
     LethalChineseConfig.Change();
+    const string retry = "<size=12><color=red>Password Protection:<color=white>\nYou have entered an incorrect password.";
+    Expect(retry, retry);
+    Expect("None", "晴朗");
+    string expectedRetry = tw
+        ? "<size=12><color=red>密碼保護：<color=white>\n房間密碼錯誤，請重新輸入。"
+        : "<size=12><color=red>密码保护：<color=white>\n房间密码错误，请重新输入。";
+    if (LobbyPasswordText.Notification(retry) != expectedRetry ||
+        LobbyPasswordText.Notification(expectedRetry) != expectedRetry ||
+        LobbyPasswordText.Notification("None") != "None" ||
+        LobbyPasswordText.Hint(true) != (tw ? "請輸入房間密碼" : "请输入房间密码") ||
+        LobbyPasswordText.Hint(false) != (tw ? "留空則不設密碼" : "留空则不设密码"))
+        throw new Exception("LobbyImprovements password dialog");
     const string ping = ">PING [Radar booster name]";
     const string switchDetail = "To switch the player view on the main monitor";
     foreach (var newline in new[] { "\n", "\r\n" })
@@ -147,6 +159,7 @@ foreach (bool tw in new[] { false, true, false })
     Expect("Color Picker", "取色器");
     Expect("Hex:", tw ? "十六進位：" : "十六进制：");
     Expect("Enemy -1 HP", tw ? "敵人 -1 生命值" : "敌人 -1 生命值");
+    Expect("Eject : [E]", tw ? "彈射 : [E]" : "弹射 : [E]");
     Expect("Locker", tw ? "儲物櫃" : "储物柜");
     Expect("Football", "足球");
     Expect("FOOTBALL WANTS TO PLAY", tw ? "足球想和你玩遊戲" : "足球想和你玩游戏");

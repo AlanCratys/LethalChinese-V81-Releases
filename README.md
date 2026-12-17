@@ -1,7 +1,7 @@
 <h1 align="center">LethalChinese</h1>
 
 <p align="center">
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.4" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.4-E35B18?style=flat-square"></a>
+  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.5" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.5-E35B18?style=flat-square"></a>
   <a href="https://store.steampowered.com/app/1966720/Lethal_Company/"><img alt="支持游戏版本 V81" src="https://img.shields.io/badge/%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC-V81-E35B18?style=flat-square"></a>
   <a href="https://bepinex.org/"><img alt="运行环境 BepInEx 5" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83-BepInEx%205-526D82?style=flat-square"></a>
   <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/blob/main/LICENSE"><img alt="GPL-3.0-only 许可证" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--only-E35B18?style=flat-square"></a>
@@ -190,4 +190,4 @@ Client-side Simplified and Traditional Chinese localization for **Lethal Company
 
 </details>
 
-[完整对应源码与构建说明 · Corresponding source and build files · v0.1.4](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.4)
+[完整对应源码与构建说明 · Corresponding source and build files · v0.1.5](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.5)
