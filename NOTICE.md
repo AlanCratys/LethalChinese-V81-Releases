@@ -1,4 +1,11 @@
+## 来源及修改说明 · 2026-12-20
+LC Chinese Project（https://github.com/Auuueser/LC-Chinese-Project），Copyright (c) 2026 Auuueser，MIT。完整版权及授权条款见 licenses/LC-Chinese-MIT.txt。
+本发行版将以下沿用或改编范围一并归属于上游：中文贴图底稿、公司广播及电视提示等字幕和时序、内置界面及终端译文中的沿用部分、字幕播放与文本替换等相关程序实现。ALAN_TEAM 对贴图做旧与排版、字幕显示、简繁切换及 V81 兼容进行了调整。历史混合词库未直接打包，不能据此推断现存内容均为原创。这里按功能范围保留许可，不对每行代码或每条译文的来源作排他认定。
+字体为霞鹜文楷的精简重命名版本，按 SIL OFL 1.1 分发。licenses/THIRD_PARTY_LICENSES.md 为上游随附说明，并非本包实际安装清单。
+
 Copyright (c) 2026 ALAN_TEAM. Original program code is distributed under GPL-3.0-only. See LICENSE.
+
+Attribution clarified on 2026-12-20. The MIT credit to Auuueser and LC Chinese Project also covers reused or adapted subtitle text and timing, in-game UI and terminal translations, subtitle playback and text replacement logic. Retain licenses/LC-Chinese-MIT.txt and the font notices with repackaged copies.
 
 Localized PNG artwork includes adaptations of LC Chinese Project, Copyright (c) 2026 Auuueser, used under the MIT license. The original license and attribution are included under licenses/. ALAN_TEAM modified typography, surface wear and localized presentation. Do not attribute upstream art to ALAN_TEAM alone. See PROVENANCE.md.
 

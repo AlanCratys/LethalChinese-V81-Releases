@@ -92,7 +92,7 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 ## 灵感来源与致谢
 
-- 感谢 **Auuueser** 与 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project/tree/4077eea344d5bebd1ebd9c233422b0d41f3159b2) 提供贴图底稿及项目文档组织启发（贴图底稿按 MIT 使用，本地经材质做旧重烘焙，详见 `PROVENANCE.md` 与 `licenses/`）；界面词库与程序主体由 `ALAN_TEAM` 独立维护。
+- 感谢 **Auuueser** 与 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project) 提供贴图、字幕、译文及相关程序实现（MIT）。归属与修改范围见 NOTICE.md 和 PROVENANCE.md。
 - 感谢 [霞鹜文楷（LXGW WenKai）](https://github.com/lxgw/LxgwWenKai) 项目提供开源字体（SIL OFL 1.1，随包保留完整许可）。
 - 原创程序采用 **GPL-3.0-only** 许可（见 `LICENSE`），版权边界详见 `NOTICE.md`。
 - **AI 辅助开发声明**：`ALAN_TEAM` 使用 AI 辅助编写代码、文档、图标与离线测试。
@@ -139,7 +139,7 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 ## 致謝與授權
 
-- 感謝 **Auuueser** 與 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project/tree/4077eea344d5bebd1ebd9c233422b0d41f3159b2) 提供貼圖底稿（MIT，詳見 `PROVENANCE.md` 與 `licenses/`），以及 [霞鶩文楷（LXGW WenKai）](https://github.com/lxgw/LxgwWenKai) 專案（SIL OFL 1.1）。
+- 感謝 **Auuueser** 與 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project) 提供貼圖、字幕、譯文與相關程式實作（MIT）。字型採用霞鶩文楷（SIL OFL 1.1）。
 - 原創程式碼採用 **GPL-3.0-only** 授權（見 `LICENSE` 與 `NOTICE.md`）；`ALAN_TEAM` 使用 AI 輔助編寫程式碼、文件、圖示與離線測試。
 
 </details>
@@ -184,7 +184,7 @@ Client-side Simplified and Traditional Chinese localization for **Lethal Company
 
 ## Credits, License & AI Disclosure
 
-- Thanks to **Auuueser** and [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project/tree/4077eea344d5bebd1ebd9c233422b0d41f3159b2) for the original texture artwork (MIT, locally weathered and re-baked; see `PROVENANCE.md` and `licenses/`), and to [LXGW WenKai](https://github.com/lxgw/LxgwWenKai) for the bundled open-source font (SIL OFL 1.1).
+- Thanks to **Auuueser** and [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project) for artwork, subtitles, translations and related code (MIT). See NOTICE.md. Font credits: LXGW WenKai (SIL OFL 1.1).
 - Original code by `ALAN_TEAM` is licensed under **GPL-3.0-only** (`LICENSE`, `NOTICE.md`).
 - **AI disclosure:** `ALAN_TEAM` used AI assistance for coding, documentation, icon design, and offline testing.
 
