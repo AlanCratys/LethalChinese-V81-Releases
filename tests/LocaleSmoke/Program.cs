@@ -46,6 +46,99 @@ foreach (bool tw in new[] { false, true, false })
 {
     LethalChineseConfig.IsTraditional = tw;
     LethalChineseConfig.Change();
+    Expect("Disconnected due to host shutting down.", tw ? "房主已關閉房間，連線已斷開。" : "房主已关闭房间，连接已断开。");
+    Expect("Disconnected due to server shutting down.", tw ? "伺服器已關閉，連線已斷開。" : "服务器已关闭，连接已断开。");
+    Expect("Empty Bag: [E]", "清空腰包 : [E]");
+    Expect("Empty Bag : [F]", "清空腰包 : [F]");
+    Expect("Purchase additional hotbar slot: $125", tw ? "購買一格快捷欄：$125" : "购买一格快捷栏：$125");
+    Expect("Current purchased hotbar slots: (1/3)", tw ? "已購買快捷欄格數：(1/3)" : "已购买快捷栏格数：(1/3)");
+    Expect("Cannot store Shovel inside of the bag!", tw ? "腰包無法裝入「鏟子」！" : "腰包无法装入「铲子」！");
+    Expect("Cannot store any more Mod Gear inside of the bag!", tw ? "腰包不能再裝入更多「Mod Gear」！" : "腰包不能再装入更多「Mod Gear」！");
+    Expect("Page [3 / 41]", tw ? "第 [3 / 41] 頁" : "第 [3 / 41] 页");
+    Expect("Remaining emote credit balance: $129", tw ? "動作點數餘額：$129" : "动作点数余额：$129");
+    Expect("CHARACTERS LEFT: <color=yellow>25</color>", tw ? "剩餘字符：<color=yellow>25</color>" : "剩余字符：<color=yellow>25</color>");
+    Expect("Your team's mission: Left 4 Dead 2", tw ? "小隊獵殺目標：求生之路 2" : "小队猎杀目标：求生之路 2");
+    Expect("Gangnam style", "Gangnam style");
+    Expect("Emotes", "Emotes");
+    const string row = "* <color=#CA1111>Gangnam style</color>   //   [Purchased]";
+    string store = LocalizationEngine.Translate("[TooManyEmotes]\n\nStore\n---\n" + row + "\n* Mine   //   $75\n* Mod Name   //   $90\n");
+    if (!store.Contains(tw ? "動作商店" : "动作商店") ||
+        !store.Contains(tw ? "Gangnam style</color>（江南風格）   //   [已購買]" : "Gangnam style</color>（江南风格）   //   [已购买]") ||
+        !store.Contains("* Mine（我的）   //   $75") || !store.Contains("* Mod Name   //   $90"))
+        throw new Exception("Emote store listing: " + store);
+    var receipt = LocalizationEngine.Translate("You have already purchased this emote!\n> [<color=orange>Mine</color>]\n\n");
+    if (!receipt.Contains("> [<color=orange>Mine</color>]（我的）")) throw new Exception(receipt);
+    var windows = LocalizationEngine.TranslateMultiline("[TooManyEmotes]\r\n\r\nStore\r\n* Mine   //   $75\r\n");
+    if (!windows.EndsWith("\r\n* Mine（我的）   //   $75\r\n")) throw new Exception("Store CRLF");
+    Expect(row, row);
+    Expect("> [Mine]", "> [Mine]");
+    Expect("emote Gangnam style", "emote Gangnam style");
+    if (EmoteLabels.StoreLine("* Mine   //   $75 chat", false) != "* Mine   //   $75 chat")
+        throw new Exception("Invalid store row");
+    if (EmoteLabels.Translate("<color=#FF2222>Gangnam style</color> *") !=
+        (tw ? "<color=#FF2222>江南風格</color> *" : "<color=#FF2222>江南风格</color> *")
+        || EmoteLabels.Translate("SHY\n[5]") != "害羞\n[5]"
+        || EmoteLabels.Translate("Favorites [10]") != "收藏 [10]"
+        || EmoteLabels.Translate("Mine") != "我的")
+        throw new Exception("Wheel label, favorite, counter or key changed");
+    var labels = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(
+        Path.Combine(root, "assets", "locales", tw ? "zh-TW" : "zh-CN", "mod-ui.json")))!;
+    const string wheelPrefix = "EmoteWheel/";
+    foreach (var (key, label) in labels.Where(pair => pair.Key.StartsWith(wheelPrefix, StringComparison.Ordinal)))
+    {
+        var title = key[wheelPrefix.Length..].ToUpperInvariant();
+        if (EmoteLabels.Translate($"<color=#AB12CD>{title}</color> *") != $"<color=#AB12CD>{label}</color> *")
+            throw new Exception($"Wheel translation failed for {title}");
+    }
+    const string intro = "YOU HAVE BEEN SELECTED BY THE COMPANY FOR ASSIGNMENT, YOU MUST ";
+    const string marker = "] IT WILL BE MARKED AS [ASSIGNMENT TARGET]";
+    Expect("ASSIGNMENT:REPAIR VALVE", tw ? "員工任務：修理閥門" : "员工任务：修理阀门");
+    Expect("YOU FAILED TO COMPLETE THE ASSIGNMENT. REASON: THE ENEMY WAS NOT KILLED",
+        tw ? "任務失敗。原因：未能擊殺目標。" : "任务失败。原因：未能击杀目标。");
+    Expect(intro + "COLLECT THE FOLLOWING SCRAP ITEM: [SHOVEL" + marker,
+        tw ? "公司指派你回收標有 [任務目標] 的 [鏟子]。" : "公司指派你回收标有 [任务目标] 的 [铲子]。");
+    Expect(intro + "HUNT AND KILL THE FOLLOWING ENEMY: [CRAWLER" + marker,
+        tw ? "公司指派你擊殺標有 [任務目標] 的 [半身魚]。" : "公司指派你击杀标有 [任务目标] 的 [半身鱼]。");
+    Expect("FIND THE [MOD BOX] MARKED 'ASSIGNMENT TARGET' 12m",
+        tw ? "找到標有「任務目標」的 [MOD BOX] 12m" : "找到标有「任务目标」的 [MOD BOX] 12m");
+    Expect("FIND AND KILL THE [CENTIPEDE]", tw ? "找到並擊殺 [抱臉蟲]" : "找到并击杀 [抱脸虫]");
+    Expect("FIND AND REPAIR THE BROKEN VALVE 0m", tw ? "找到並修好損壞的閥門 0m" : "找到并修好损坏的阀门 0m");
+    Expect("FIND AND KILL THE [CRAWLER] tomorrow", "FIND AND KILL THE [CRAWLER] tomorrow");
+    Expect("target", "target");
+    Expect("Your team's mission: Bug Mafia", tw ? "小隊獵殺目標：蟲幫" : "小队猎杀目标：虫帮");
+    // Huntdown 1.6.5 uses the same mission name in the terminal and both chat announcements.
+    const string missionPrefix = "Your team's mission: ";
+    var missions = JsonSerializer.Deserialize<Dictionary<string, string>>(
+        File.ReadAllText(Path.Combine(path, "mod-ui.json")))!.Keys
+        .Where(k => k.StartsWith(missionPrefix, StringComparison.Ordinal)).ToArray();
+    if (missions.Length < 38) throw new Exception("Missing Huntdown missions");
+    foreach (var key in missions)
+    {
+        var name = key[missionPrefix.Length..];
+        var terminal = LocalizationEngine.TranslateMultiline(key);
+        var prefix = tw ? "小隊獵殺目標：" : "小队猎杀目标：";
+        if (!terminal.StartsWith(prefix, StringComparison.Ordinal) || terminal.Length == prefix.Length)
+            throw new Exception("Huntdown terminal: " + key);
+        var label = terminal[prefix.Length..];
+        var tail = "</color><color=white>" + label + "</color>";
+        Expect($"<color=purple>TARGET: </color><color=white>{name}</color>",
+            (tw ? "<color=purple>獵殺目標：" : "<color=purple>猎杀目标：") + tail);
+        Expect($"<color=red>MISSION FAILED. TARGET WAS: </color><color=white>{name}</color>",
+            (tw ? "<color=red>任務失敗。目標是：" : "<color=red>任务失败。目标是：") + tail);
+    }
+    Expect("<color=green>REWARD: </color><color=white>Mod Item 42</color>",
+        (tw ? "<color=green>獎勵：" : "<color=green>奖励：") + "</color><color=white>Mod Item 42</color>");
+    Expect("<color=white>TARGET</color>", tw ? "<color=white>獵殺目標</color>" : "<color=white>猎杀目标</color>");
+    Expect("(2/15) <color=purple>TARGETS TERMINATED</color>",
+        tw ? "(2/15) <color=purple>已擊殺目標</color>" : "(2/15) <color=purple>已击杀目标</color>");
+    foreach (string nl in new[] { "\n", "\r\n" })
+    {
+        var reward = DynamicTranslator.TranslateSystemChat("<color=purple>MISSION COMPLETED</color>" + nl +
+            "<color=green>REWARD: </color><color=white>Shovel</color>");
+        if (reward != (tw ? "<color=purple>任務完成</color>" : "<color=purple>任务完成</color>") + nl +
+            (tw ? "<color=green>獎勵：</color><color=white>鏟子</color>" : "<color=green>奖励：</color><color=white>铲子</color>"))
+            throw new Exception("Huntdown reward: " + reward);
+    }
     const string retry = "<size=12><color=red>Password Protection:<color=white>\nYou have entered an incorrect password.";
     Expect(retry, retry);
     Expect("None", "晴朗");
@@ -103,7 +196,6 @@ foreach (bool tw in new[] { false, true, false })
     Expect("Cadaver", tw ? "屍花" : "尸花");
     Expect("Cadaver Bloom", tw ? "屍花" : "尸花");
     Expect("CadaverHUD", tw ? "屍花感染 HUD" : "尸花感染 HUD");
-    Expect("Cannot store Shovel inside of the bag!", tw ? "無法將 Shovel 放入袋中！" : "无法将 Shovel 放入袋中！");
     Expect("Body of Alan", tw ? "Alan 的屍體" : "Alan 的尸体");
     Expect("Challenge Moon 42-Alpha Results", tw ? "挑戰星球 42-Alpha 結算" : "挑战星球 42-Alpha 结算");
     Expect("Casualties (2): -40%", tw ? "傷亡 (2)：-40%" : "伤亡 (2)：-40%");

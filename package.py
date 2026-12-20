@@ -47,12 +47,17 @@ shutil.copyfile(font,font_stage/font_name)
 run('tcli','build')
 z=root/'dist'/f"ALAN_TEAM-{meta['name']}-{meta['version_number']}.zip"
 z_opt=z.with_suffix('.opt.zip')
+# Keep the gallery on GitHub. Thunderstore cannot resolve repository-relative images.
+gallery_url = meta['website_url'].replace('https://github.com/', 'https://raw.githubusercontent.com/') + '/main/docs/showcase/'
+store_readme = (root/'README.md').read_bytes().replace(b'](docs/showcase/', b'](' + gallery_url.encode())
 with zipfile.ZipFile(z,'r') as src_z, zipfile.ZipFile(z_opt,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as dst_z:
     for info in src_z.infolist():
-        dst_z.writestr(info, src_z.read(info.filename), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        data = store_readme if info.filename == 'README.md' else src_z.read(info.filename)
+        dst_z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 shutil.move(str(z_opt), str(z))
 with zipfile.ZipFile(z) as f:
     assert f.testzip() is None
+    assert f.read('README.md') == store_readme
     m=json.loads(f.read('manifest.json').decode('utf-8-sig'))
     assert all(m[k]==v for k,v in meta.items()),m
     assert len(m['description'])<=250

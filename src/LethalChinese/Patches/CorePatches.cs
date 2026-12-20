@@ -282,8 +282,31 @@ internal static class CorePatches
             }
         }
 
+        if (!alwaysSkip && IsEmoteLabel(text.transform))
+            flags |= UiProtectionRegistry.FlagEmoteWheel;
         UiProtectionRegistry.SetCachedFlags(text, flags);
         return flags;
+    }
+
+    private static bool IsEmoteLabel(Transform element)
+    {
+        switch (element.name)
+        {
+            case "EmoteLabel":
+            case "CurrentEmoteText":
+            case "EmoteInfo":
+                return true;
+            case "Name":
+            case "Text":
+            case "Label":
+                for (var parent = element.parent; parent != null; parent = parent.parent)
+                {
+                    if (parent.name is "EmoteLoadouts" or "RadialElements" or "ShiftWheel")
+                        return true;
+                }
+                break;
+        }
+        return false;
     }
 
     private static bool ShouldSkipTmpText(TMP_Text text, string? value, out byte classFlags)
@@ -372,7 +395,8 @@ internal static class CorePatches
         _inTranslation = true;
         try
         {
-            string translated = LocalizationEngine.Translate(current);
+            string translated = (flags & UiProtectionRegistry.FlagEmoteWheel) != 0
+                ? EmoteLabels.Translate(current) : LocalizationEngine.Translate(current);
             ObserveLabel(__instance, flags, current, translated, inspectStack: false);
             if (!string.Equals(translated, current, StringComparison.Ordinal))
                 __instance.text = translated;
@@ -401,6 +425,8 @@ internal static class CorePatches
                 value = DynamicTranslator.TranslatePlanetInfo(value);
             else if ((classFlags & FlagControlTip) != 0)
                 value = DynamicTranslator.TranslateControlTip(value);
+            else if ((classFlags & UiProtectionRegistry.FlagEmoteWheel) != 0)
+                value = EmoteLabels.Translate(value);
             else
                 value = LocalizationEngine.Translate(value);
             ObserveLabel(__instance, classFlags, original, value, inspectStack: true);
@@ -429,6 +455,8 @@ internal static class CorePatches
                 sourceText = DynamicTranslator.TranslatePlanetInfo(sourceText);
             else if ((classFlags & FlagControlTip) != 0)
                 sourceText = DynamicTranslator.TranslateControlTip(sourceText);
+            else if ((classFlags & UiProtectionRegistry.FlagEmoteWheel) != 0)
+                sourceText = EmoteLabels.Translate(sourceText);
             else
                 sourceText = LocalizationEngine.Translate(sourceText);
             ObserveLabel(__instance, classFlags, original, sourceText, inspectStack: true);
@@ -453,7 +481,7 @@ internal static class CorePatches
         _inTranslation = true;
         try
         {
-            value = LocalizationEngine.Translate(value);
+            value = IsEmoteLabel(__instance.transform) ? EmoteLabels.Translate(value) : LocalizationEngine.Translate(value);
         }
         finally
         {

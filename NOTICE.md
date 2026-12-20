@@ -1,3 +1,7 @@
+## 0.1.6 · 2026-12-20
+
+TooManyEmotes 2.3.15 兼容文本依据 FlipMods / cmooref17 的原版英文界面及终端格式编写。https://github.com/cmooref17/Lethal-Company-TooManyEmotes 。未打包其代码、DLL、动画或音频，第三方权利归原作者。
+
 ## 来源及修改说明 · 2026-12-20
 LC Chinese Project（https://github.com/Auuueser/LC-Chinese-Project），Copyright (c) 2026 Auuueser，MIT。完整版权及授权条款见 licenses/LC-Chinese-MIT.txt。
 本发行版将以下沿用或改编范围一并归属于上游：中文贴图底稿、公司广播及电视提示等字幕和时序、内置界面及终端译文中的沿用部分、字幕播放与文本替换等相关程序实现。ALAN_TEAM 对贴图做旧与排版、字幕显示、简繁切换及 V81 兼容进行了调整。历史混合词库未直接打包，不能据此推断现存内容均为原创。这里按功能范围保留许可，不对每行代码或每条译文的来源作排他认定。
@@ -14,4 +18,4 @@ Game and mod strings are used as matching keys. Rights to third-party game conte
 AI 辅助开发声明 / AI disclosure — ALAN_TEAM 使用 AI 辅助编写代码、文档、图标与离线测试。
 
 Corresponding source for 0.1.5 (free download via Code → Download ZIP)
-https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.5
+https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.6

@@ -1309,9 +1309,91 @@ internal static class DynamicTranslator
         }
     }
 
+    // EmployeeAssignmentsRevived 2.0.1 updates its legacy HUD every time the distance changes.
+    // Keep the target lookup exact so arbitrary mod names never enter the dynamic parser.
+    private static readonly Regex AssignmentHud = new(
+        @"\A(?:FIND THE \[([^\r\n]{1,256})\] MARKED 'ASSIGNMENT TARGET'|FIND AND KILL THE \[([^\r\n]{1,256})\]|FIND AND REPAIR THE BROKEN VALVE)( [0-9]{1,10}m)?\z",
+        RegexOptions.Compiled, TimeSpan.FromMilliseconds(50));
+
+    private static readonly Regex HuntProgress = new(
+        @"\A(\([0-9]{1,6}/[0-9]{1,6}\)) <color=purple>TARGETS TERMINATED</color>\z",
+        RegexOptions.Compiled, TimeSpan.FromMilliseconds(50));
+
+    private static string TargetName(string key) =>
+        LocalizationEngine.TryTranslateFastExact(key, out var label) ? label : key;
+
+    private static bool TryTranslateMission(string text, out string result)
+    {
+        result = text;
+        bool tw = Config.LethalChineseConfig.IsTraditional;
+        const string reward = "<color=green>REWARD: </color><color=white>";
+        const string close = "</color>";
+        const string intro = "YOU HAVE BEEN SELECTED BY THE COMPANY FOR ASSIGNMENT, YOU MUST ";
+        const string scrap = intro + "COLLECT THE FOLLOWING SCRAP ITEM: [";
+        const string hunt = intro + "HUNT AND KILL THE FOLLOWING ENEMY: [";
+        const string marker = "] IT WILL BE MARKED AS [ASSIGNMENT TARGET]";
+        if (text.StartsWith(reward, StringComparison.Ordinal) && text.EndsWith(close, StringComparison.Ordinal)
+            && text.Length > reward.Length + close.Length)
+        {
+            var item = text.Substring(reward.Length, text.Length - reward.Length - close.Length);
+            result = "<color=green>" + (tw ? "獎勵：" : "奖励：") + "</color><color=white>" + TargetName(item) + close;
+            return true;
+        }
+        if (text.StartsWith(intro, StringComparison.Ordinal) && text.EndsWith(marker, StringComparison.Ordinal))
+        {
+            bool collect = text.StartsWith(scrap, StringComparison.Ordinal);
+            if (!collect && !text.StartsWith(hunt, StringComparison.Ordinal)) return false;
+            int start = collect ? scrap.Length : hunt.Length;
+            if (text.Length <= start + marker.Length) return false;
+            var target = TargetName(text.Substring(start, text.Length - start - marker.Length));
+            result = "公司指派你" + (collect ? "回收" : tw ? "擊殺" : "击杀")
+                + (tw ? "標有 [任務目標] 的 [" : "标有 [任务目标] 的 [") + target + "]。";
+            return true;
+        }
+        if (text.StartsWith("FIND ", StringComparison.Ordinal))
+        {
+            var m = AssignmentHud.Match(text);
+            if (!m.Success) return false;
+            result = (m.Groups[1].Success
+                ? (tw ? "找到標有「任務目標」的 [" : "找到标有「任务目标」的 [") + TargetName(m.Groups[1].Value) + "]"
+                : m.Groups[2].Success
+                    ? (tw ? "找到並擊殺 [" : "找到并击杀 [") + TargetName(m.Groups[2].Value) + "]"
+                    : tw ? "找到並修好損壞的閥門" : "找到并修好损坏的阀门") + m.Groups[3].Value;
+            return true;
+        }
+        if (text[0] == '(' && text.EndsWith("TARGETS TERMINATED</color>", StringComparison.Ordinal))
+        {
+            var m = HuntProgress.Match(text);
+            if (!m.Success) return false;
+            result = m.Groups[1].Value + (tw ? " <color=purple>已擊殺目標</color>" : " <color=purple>已击杀目标</color>");
+            return true;
+        }
+        return false;
+    }
+
     private static bool TryTranslateDynamicCore(string trimmed, out string result)
     {
         result = trimmed;
+
+        const string bagEnd = " inside of the bag!";
+        const string store = "Cannot store ";
+        const string more = "Cannot store any more ";
+        if (trimmed.StartsWith(store, StringComparison.Ordinal) && trimmed.EndsWith(bagEnd, StringComparison.Ordinal))
+        {
+            bool full = trimmed.StartsWith(more, StringComparison.Ordinal);
+            int start = full ? more.Length : store.Length;
+            if (trimmed.Length > start + bagEnd.Length)
+            {
+                string item = TargetName(trimmed.Substring(start, trimmed.Length - start - bagEnd.Length));
+                result = (full ? "腰包不能再装入更多" : "腰包无法装入");
+                result = ChineseVariantConverter.ApplyVariant(result) + "「" + item + "」！";
+                return true;
+            }
+        }
+
+        if (trimmed.Length >= 20 && (trimmed[0] == 'F' || trimmed[0] == 'Y' || trimmed[0] == '<' || trimmed[0] == '(')
+            && TryTranslateMission(trimmed, out result))
+            return true;
 
         // Weight unit ("15 lb", "0 lb", "12.5 kg")
         var wm = WeightUnitRegex.Match(trimmed);

@@ -315,6 +315,8 @@ internal static class LocalizationEngine
         // 2. Fallback: translate line by line while preserving line endings and indentation
         var lines = raw.Split('\n');
         bool changed = false;
+        bool emoteStore = raw.Contains("[TooManyEmotes]") && (raw.Contains("\nStore\n") || raw.Contains("\nStore\r\n"));
+        bool emoteReceipt = !emoteStore && raw.Contains("\n> [") && EmoteLabels.IsReceipt(raw);
 
         for (int i = 0; i < lines.Length; i++)
         {
@@ -325,7 +327,9 @@ internal static class LocalizationEngine
             if (!ContainsAsciiLetter(clean))
                 continue;
 
-            string translated = TranslateSingleLine(clean);
+            // Never put a store-specific translation into the shared single-line cache.
+            string translated = emoteStore || emoteReceipt ? EmoteLabels.StoreLine(clean, emoteReceipt) : clean;
+            if (translated == clean) translated = TranslateSingleLine(clean);
             if (!string.Equals(translated, clean, StringComparison.Ordinal))
             {
                 lines[i] = hasCr ? translated + "\r" : translated;

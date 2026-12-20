@@ -1,3 +1,22 @@
+## 0.1.6 · 2026-12-20
+
+- TooManyEmotes 动作商店及购买回执增加中文动作名，保留可输入的英文原名、颜色与价格，标明已购买状态。
+- TooManyEmotes listings and receipts show Chinese labels beside the original names used to order, preserving colors, prices and purchased status.
+
+- 补充房主关闭房间和服务器关闭时的断连提示，区分两种原因。
+- 补齐 `BagConfig` 的「清空腰包」提示，显示实际绑定的按键。装入失败时优先显示物品中文名，未知物品保留原名。
+- 为 `TooManyEmotes` 和 `BetterEmotesV81` 增加 353 条轮盘专用译文，涵盖动作名称与分类。保留颜色、收藏星号和快捷键，补充翻页、动作价格与余额提示。
+- 新增 `Huntdown` 38 种任务和 `EmployeeAssignmentsRevived` 三类任务的简繁中文提示，涵盖目标、进度、扫描标签与奖励。终端查询仍输入 `target`。
+- 补充 `HotbarPlus` 快捷栏购买提示，以及观战、房间管理、战利品扫描、反作弊、舷窗和体力等模组的设置说明。
+
+## English
+
+- Added separate Chinese disconnect messages for lobby closures by the host and server shutdowns.
+- Localized the `BagConfig` Empty Bag prompt while preserving the bound key. Storage errors use translated item names when available.
+- Added 353 wheel-specific names and categories for `TooManyEmotes` and `BetterEmotesV81`. Labels retain colors, favorite stars, and shortcuts. Also translated page controls, emote prices, and balances.
+- Added Simplified and Traditional Chinese text for 38 `Huntdown` missions and three `EmployeeAssignmentsRevived` assignment types, including objectives, progress, scan labels, and rewards. The `target` command stays in English.
+- Translated `HotbarPlus` slot purchases and added settings descriptions for spectator, lobby, loot scanning, anti-cheat, ship window, and stamina mods.
+
 # 0.1.5
 
 - 修复巡航车等交互提示提前将 `[LMB]` 译为 `[左键]` 导致未能显示真实交互键（默认 `[E]`）的问题，并将 `Eject` 简繁译名统一为 `弹射` / `彈射`。

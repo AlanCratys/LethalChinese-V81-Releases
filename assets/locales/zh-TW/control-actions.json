@@ -112,5 +112,15 @@
   "Use door": "開關門",
   "Use grenade": "使用手榴彈",
   "Use key": "使用鑰匙",
-  "Zap gun": "電擊槍"
+  "Zap gun": "電擊槍",
+  "Empty Bag": "清空腰包",
+  "Swap Page": "翻頁",
+  "Swap Loadout": "切換動作組",
+  "Favorite Emote": "收藏動作",
+  "Emote Menu": "動作選單",
+  "Random Emote": "隨機動作",
+  "Play Next Instrument": "演奏下一件樂器",
+  "Open Emote Radial Menu": "打開動作輪盤",
+  "Zoom": "縮放",
+  "Sync emote": "同步動作"
 }

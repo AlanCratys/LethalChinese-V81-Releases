@@ -1,59 +1,48 @@
+> **0.1.6 更新**　简繁中文均支持动作轮盘、任务进度和腰包按键提示。　TooManyEmotes 动作商店及购买回执增加中文动作名，保留可输入的英文原名、颜色与价格，标明已购买状态。
+>
+> TooManyEmotes listings and receipts show Chinese labels beside the original names used to order, preserving colors, prices and purchased status.
+
 <h1 align="center">LethalChinese</h1>
 
 <p align="center">
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.5" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.5-E35B18?style=flat-square"></a>
+  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.6" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.6-E35B18?style=flat-square"></a>
   <a href="https://store.steampowered.com/app/1966720/Lethal_Company/"><img alt="支持游戏版本 V81" src="https://img.shields.io/badge/%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC-V81-E35B18?style=flat-square"></a>
   <a href="https://bepinex.org/"><img alt="运行环境 BepInEx 5" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83-BepInEx%205-526D82?style=flat-square"></a>
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/blob/main/LICENSE"><img alt="GPL-3.0-only 许可证" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--only-E35B18?style=flat-square"></a>
-</p>
-<p align="center">
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases"><img alt="GitHub 项目主页" src="https://img.shields.io/badge/GitHub-%E9%A1%B9%E7%9B%AE%E4%B8%BB%E9%A1%B5-24292F?style=flat-square&amp;logo=github"></a>
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/issues"><img alt="问题反馈" src="https://img.shields.io/badge/%E9%97%AE%E9%A2%98%E5%8F%8D%E9%A6%88-GitHub%20Issues-E35B18?style=flat-square&amp;logo=github"></a>
 </p>
 
-<details open>
-<summary><strong>简体中文（中国大陆）</strong></summary>
+**致命公司 V81 简繁汉化**　只需自己安装，房主和队友无需同步。菜单、终端、扫描、图鉴和结算都能看中文，终端仍输入 `STORE`、`MOONS`、`ROUTE` 等英文指令。
 
-## 核心特性
+**简繁切换 · 35 张贴图 · 离线文楷**
 
-面向 **致命公司（Lethal Company）V81** 的纯客户端中文汉化模组。仅在显示层翻译界面、HUD、终端与常用模组文本，**不改动游戏数据层**，房主与队友无需安装，终端保留原版英文指令。
+## 飞船、路牌与警报贴图
 
-<table width="100%">
-<tbody>
-<tr>
-<td width="33.3333%" align="center"><strong>原版全流程汉化</strong></td>
-<td width="33.3333%" align="center"><strong>35 张本地化贴图</strong></td>
-<td width="33.3333%" align="center"><strong>内置离线中文字体</strong></td>
-</tr>
-<tr>
-<td>覆盖菜单、HUD、按键提示、商店、星球、图鉴、日志与结算；保留真实按键键帽与英文终端指令</td>
-<td>覆盖消防出口、告示牌、手册、道具与警告/结算界面；保留场景光影与阴影（固定简体，可开关）</td>
-<td>随包内置开源霞鹜文楷 Regular（SIL OFL 1.1），新配置零联网开箱即用，支持东亚/Emoji 回退</td>
-</tr>
-<tr>
-<td width="33.3333%" align="center"><strong>简繁实时切换</strong></td>
-<td width="33.3333%" align="center"><strong>主流模组软兼容</strong></td>
-<td width="33.3333%" align="center"><strong>专用漏翻反馈报告</strong></td>
-</tr>
-<tr>
-<td>同一配置档支持简体/繁體实时切换，星球名称支持“英文优先”或“纯中文”两种风格</td>
-<td>纯反射兼容 TerminalFormatter、LethalConfig、Coroner、Locker、Football 等常用模组，无需 GameTranslator</td>
-<td>默认关闭；开启后在日志外单独生成 JSON 补充报告并区分原版/模组来源，可直接提交 Issue</td>
-</tr>
-</tbody>
-</table>
+维修手册保留了密排的规格表，工作海报沿用橙红色网点，便签上还能看到西格德的手写签名。
 
-## 安装与配置
+![维修手册、工作小贴士海报与西格德的便签](docs/showcase/print.jpg)
 
-在 **Gale**、**r2modman** 或 **Thunderstore Mod Manager** 中点击安装 **ALAN_TEAM / LethalChinese**，`BepInExPack` 会作为依赖自动安装；请先停用同一配置档中的其他全局汉化模组，避免重复替换。
+从消防出口到结算印章，中文沿用原来的标牌轮廓和警报配色。这两组展示的是贴图细节，场景中的明暗会随光照变化。
 
-手动安装时，将发布包内的 `BepInEx` 文件夹合并到配置档根目录（保留 `ALAN_TEAM.LethalChinese.dll` 与同级 `assets/`）。首次启动后，配置文件位于：
+![消防出口、停车和让行路牌、辐射警报、员工徽章与结算印章](docs/showcase/safety.jpg)
 
-```text
-BepInEx/config/ALAN_TEAM.LethalChinese.cfg
-```
+35 张贴图固定使用简体。若想保留英文贴图，将 `EnableWeatheredTextures` 设为 `false` 后重启游戏即可。
 
-终端继续输入 `STORE`、`MOONS`、`ROUTE`、`BESTIARY` 等英文指令即可。
+## 字体与实机界面
+
+默认使用随包附带的霞鹜文楷，首次启动无需下载字体。下图上半部分为内置字体排印样张，下半部分为同一条入场提示的简繁实机对照。
+
+![内置霞鹜文楷简繁字样及 AutoKai 华文楷体实机对照](docs/showcase/type.jpg)
+
+星球名默认保留英文并附中文，方便和队友核对目的地。右侧是按键和星球资料的局部放大。实机截图来自早期版本，`AutoKai` 在这台电脑上选中了华文楷体。
+
+![在飞船中查看 41 Experimentation 的繁体星球资料与简体按键提示](docs/showcase/hud.jpg)
+
+## 安装与切换
+
+1. 在 Gale、r2modman 或 Thunderstore Mod Manager 中安装 **ALAN_TEAM / LethalChinese**。管理器会自动安装 BepInExPack。请停用同一配置档中的其他全局汉化模组。
+2. 启动游戏，默认使用简体。在可选的 LethalConfig 中将 `ChineseVariant` 改为 `Traditional` 即可切换繁体。
+3. 不使用 LethalConfig 时，退出游戏后编辑 `BepInEx/config/ALAN_TEAM.LethalChinese.cfg`，再启动游戏。
+
+手动安装时，将压缩包中的 `BepInEx` 文件夹合并到配置档根目录，保留 `ALAN_TEAM.LethalChinese.dll` 与同级的 `assets/`。
 
 <details>
 <summary><strong>常用配置与自定义字体</strong></summary>
@@ -75,9 +64,25 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 </details>
 
-## 已兼容热门模组
+## 模组汉化范围
 
-全部采用纯反射软兼容，**均非前置依赖**，未安装时静默跳过：
+以下模组**均非前置依赖**。汉化通过显示文本匹配或反射接入。
+
+### 开发版新增与补充
+
+联机断开时，提示会区分房主关房和服务器关闭。下列补充内容尚未发布。
+
+| 场景 | 汉化内容 |
+| --- | --- |
+| 猎杀与员工任务 | `Huntdown` 的 38 种任务、进度、奖励和终端查询（输入 `target`），以及 `EmployeeAssignmentsRevived` 的任务指派、扫描标签、HUD 和结算提示 |
+| 动作与舞蹈 | `TooManyEmotes` 和 `BetterEmotesV81` 的轮盘名称、分类、收藏与翻页提示，共 353 条轮盘专用译文。舞名只在轮盘中替换，保留颜色与快捷键。另补充动作商店价格和余额 |
+| 腰包与快捷栏 | `BagConfig` 的「清空腰包」和装入失败原因，以及 `HotbarPlus` 的购买价格、余额和格数上限 |
+| 观战、联机与扫描 | 补充 `AdvancedSpectator`、`StayLobby`、`PlanetLootScan`、`SkinwalkersCompat` 和 `AntiCheat` 的界面提示或设置说明 |
+| 舷窗与体力 | 补充 `ShipWindows` 的舷窗、窗板设置和 `BetterStamina` 的体力与移动倍率说明 |
+
+> **V81 兼容提醒**　`EmployeeAssignmentsRevived` 2.0.1 可能无法判定废料回收任务完成。关闭汉化后也能复现。房主可暂时从任务白名单中移除 `collect_scrap`，并同步移除对应权重。
+
+### 其他已支持模组
 
 - **界面与终端**：`LethalConfig`（含取色器与常用配置说明）、`TerminalFormatter`（CJK 东亚列宽对齐）、`LethalCompany_InputUtils`、`GeneralImprovements`、`OpenBodyCams`、`MoreCompany`、`LobbyImprovements`、`Coroner`（自动启用中文并补齐 25 条死因标签）、`Hitmarker`、`TooManyEmotes`、`LCBetterSaves`、`QuickSell` 等。
 - **怪物扩展**：`Locker`（储物柜：生物图鉴、扫描名与全部配置项）、`Football`（足球：生物图鉴、扫描名、全部 14 组西蒙说提示、玩具火车与全部配置项）。
@@ -90,14 +95,14 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 </details>
 
-## 灵感来源与致谢
+## 灵感来源与致谢 / Inspiration & Credits
+
+[GitHub 项目主页](https://github.com/AlanCratys/LethalChinese-V81-Releases) · [反馈问题](https://github.com/AlanCratys/LethalChinese-V81-Releases/issues) · [许可证](https://github.com/AlanCratys/LethalChinese-V81-Releases/blob/main/LICENSE)
 
 - 感谢 **Auuueser** 与 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project) 提供贴图、字幕、译文及相关程序实现（MIT）。归属与修改范围见 NOTICE.md 和 PROVENANCE.md。
 - 感谢 [霞鹜文楷（LXGW WenKai）](https://github.com/lxgw/LxgwWenKai) 项目提供开源字体（SIL OFL 1.1，随包保留完整许可）。
 - 原创程序采用 **GPL-3.0-only** 许可（见 `LICENSE`），版权边界详见 `NOTICE.md`。
 - **AI 辅助开发声明**：`ALAN_TEAM` 使用 AI 辅助编写代码、文档、图标与离线测试。
-
-</details>
 
 <details>
 <summary><strong>繁體中文（台灣 / 香港）</strong></summary>
@@ -106,30 +111,9 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 面向 **致命公司（Lethal Company）V81** 的純用戶端中文化模組。僅於顯示層翻譯介面、HUD、終端與常用模組文字，**不修改遊戲資料層**，房主與隊友無須安裝，終端保留原版英文指令。
 
-<table width="100%">
-<tbody>
-<tr>
-<td width="33.3333%" align="center"><strong>原版全流程中文化</strong></td>
-<td width="33.3333%" align="center"><strong>35 張在地化貼圖</strong></td>
-<td width="33.3333%" align="center"><strong>內建離線中文字型</strong></td>
-</tr>
-<tr>
-<td>涵蓋選單、HUD、按鍵提示、商店、星球、生物圖鑑與結算；保留實際按鍵鍵帽與英文終端指令</td>
-<td>涵蓋消防出口、告示牌、手冊、道具與警告/結算介面；保留場景光影（固定簡體，可開關）</td>
-<td>隨包內建開源霞鶩文楷 Regular（SIL OFL 1.1），新設定檔無須聯網即開即用</td>
-</tr>
-<tr>
-<td width="33.3333%" align="center"><strong>簡繁即時切換</strong></td>
-<td width="33.3333%" align="center"><strong>主流模組軟相容</strong></td>
-<td width="33.3333%" align="center"><strong>專用漏翻回報檔</strong></td>
-</tr>
-<tr>
-<td>同一設定檔支援簡體／繁體即時切換，星球名稱支援「英文優先」或「純中文」顯示</td>
-<td>純反射相容 TerminalFormatter、LethalConfig、Coroner、Locker、Football 等常用模組</td>
-<td>預設關閉；開啟後另存 JSON 補充報告並標註原版／模組來源，可直接附於 GitHub Issue</td>
-</tr>
-</tbody>
-</table>
+**開發版新增**　房主關閉房間時會顯示斷線原因。「清空腰包」會顯示你設定的按鍵，動作輪盤保留收藏星號與快捷鍵。另補上 TooManyEmotes、BetterEmotesV81 的動作名稱，以及 Huntdown 和 EmployeeAssignmentsRevived 的任務目標、進度與獎勵。
+
+預設使用內建霞鶩文楷。介面可即時切換簡繁，35 張貼圖固定使用簡體，可在設定中關閉。
 
 ## 安裝與切換
 
@@ -151,30 +135,9 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 Client-side Simplified and Traditional Chinese localization for **Lethal Company V81**. Translates menus, HUD, key prompts, terminal info, and popular mods at render time without modifying gameplay data or breaking English terminal commands. Hosts and other players do not need to install it.
 
-<table width="100%">
-<tbody>
-<tr>
-<td width="33.3333%" align="center"><strong>Full Client Localization</strong></td>
-<td width="33.3333%" align="center"><strong>35 Localized Textures</strong></td>
-<td width="33.3333%" align="center"><strong>Bundled Offline Font</strong></td>
-</tr>
-<tr>
-<td>Live Simplified / Traditional Chinese switching with preserved physical keycaps and English terminal commands</td>
-<td>Optional HDRP/Lit localized signs, manuals, props, and warning overlays (Simplified Chinese artwork)</td>
-<td>Ships with open-source LXGW WenKai Regular (SIL OFL 1.1) for offline out-of-the-box CJK rendering</td>
-</tr>
-<tr>
-<td width="33.3333%" align="center"><strong>Mod Soft-Compatibility</strong></td>
-<td width="33.3333%" align="center"><strong>Monster Mod Support</strong></td>
-<td width="33.3333%" align="center"><strong>Opt-in Missing Report</strong></td>
-</tr>
-<tr>
-<td>Pure-reflection support for TerminalFormatter (CJK column width), LethalConfig, Coroner, MoreCompany, GeneralImprovements, OpenBodyCams, etc.</td>
-<td>Includes full Bestiary, scan nodes, Simon Says prompts, and config translations for <strong>Locker</strong> and <strong>Football</strong></td>
-<td><code>Diagnostics → CollectMissing</code> (off by default) exports <code>LethalChinese.missing-report.json</code> grouped by vanilla/mod for GitHub Issues</td>
-</tr>
-</tbody>
-</table>
+**In development** · Chinese prompts now explain when the host closes a lobby and show the bound key for Empty Bag. The TooManyEmotes and BetterEmotesV81 wheels keep favorite stars and shortcuts. Huntdown and EmployeeAssignmentsRevived gain Chinese objectives, progress updates, and rewards.
+
+The bundled LXGW WenKai font works offline. Switch interface text between Simplified and Traditional Chinese at any time. The 35 optional textures use Simplified Chinese only.
 
 ## Installation
 
@@ -190,4 +153,4 @@ Client-side Simplified and Traditional Chinese localization for **Lethal Company
 
 </details>
 
-[完整对应源码与构建说明 · Corresponding source and build files · v0.1.5](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.5)
+[完整对应源码与构建说明 · Corresponding source and build files · v0.1.6](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.6)
