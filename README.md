@@ -1,6 +1,6 @@
-> **0.1.6 更新**　简繁中文均支持动作轮盘、任务进度和腰包按键提示。　TooManyEmotes 动作商店及购买回执增加中文动作名，保留可输入的英文原名、颜色与价格，标明已购买状态。
+> **0.1.6 更新**　简繁中文现已支持动作轮盘、任务进度和腰包按键提示。`TooManyEmotes` 的商店和购买回执会并列显示中文动作名和英文原名，购买时仍输入英文原名。
 >
-> TooManyEmotes listings and receipts show Chinese labels beside the original names used to order, preserving colors, prices and purchased status.
+> **New in 0.1.6** · Both Chinese variants now cover emote wheels, mission progress and bag controls. The `TooManyEmotes` shop and receipts show Chinese labels alongside the English names you type to order.
 
 <h1 align="center">LethalChinese</h1>
 
@@ -66,16 +66,16 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 ## 模组汉化范围
 
-以下模组**均非前置依赖**。汉化通过显示文本匹配或反射接入。
+以下模组均为可选项。只安装汉化即可使用原版游戏的中文界面。安装下列模组后，汉化会自动翻译相应的界面文字。
 
-### 开发版新增与补充
+### 0.1.6 新增汉化内容
 
-联机断开时，提示会区分房主关房和服务器关闭。下列补充内容尚未发布。
+断线提示会区分房主关闭房间和服务器关闭两种情况。以下内容已随 0.1.6 发布，简体和繁体中文均可使用。
 
 | 场景 | 汉化内容 |
 | --- | --- |
 | 猎杀与员工任务 | `Huntdown` 的 38 种任务、进度、奖励和终端查询（输入 `target`），以及 `EmployeeAssignmentsRevived` 的任务指派、扫描标签、HUD 和结算提示 |
-| 动作与舞蹈 | `TooManyEmotes` 和 `BetterEmotesV81` 的轮盘名称、分类、收藏与翻页提示，共 353 条轮盘专用译文。舞名只在轮盘中替换，保留颜色与快捷键。另补充动作商店价格和余额 |
+| 动作与舞蹈 | `TooManyEmotes` 和 `BetterEmotesV81` 共新增 353 条轮盘译文，涵盖动作名、分类、收藏与翻页提示，保留颜色、收藏星号和快捷键。`TooManyEmotes` 商店和购买回执同时显示中文名与英文原名，另有价格、余额及已购买提示 |
 | 腰包与快捷栏 | `BagConfig` 的「清空腰包」和装入失败原因，以及 `HotbarPlus` 的购买价格、余额和格数上限 |
 | 观战、联机与扫描 | 补充 `AdvancedSpectator`、`StayLobby`、`PlanetLootScan`、`SkinwalkersCompat` 和 `AntiCheat` 的界面提示或设置说明 |
 | 舷窗与体力 | 补充 `ShipWindows` 的舷窗、窗板设置和 `BetterStamina` 的体力与移动倍率说明 |
@@ -111,7 +111,9 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 面向 **致命公司（Lethal Company）V81** 的純用戶端中文化模組。僅於顯示層翻譯介面、HUD、終端與常用模組文字，**不修改遊戲資料層**，房主與隊友無須安裝，終端保留原版英文指令。
 
-**開發版新增**　房主關閉房間時會顯示斷線原因。「清空腰包」會顯示你設定的按鍵，動作輪盤保留收藏星號與快捷鍵。另補上 TooManyEmotes、BetterEmotesV81 的動作名稱，以及 Huntdown 和 EmployeeAssignmentsRevived 的任務目標、進度與獎勵。
+**0.1.6 新增漢化內容**　斷線提示會區分房主關閉房間與伺服器關閉。「清空腰包」會顯示你設定的按鍵。`Huntdown` 的 38 種任務及 `EmployeeAssignmentsRevived` 的任務目標、進度與獎勵均有中文提示。
+
+`TooManyEmotes` 與 `BetterEmotesV81` 共新增 353 條輪盤譯文，保留顏色、收藏星號與快捷鍵。`TooManyEmotes` 商店和購買收據會並列顯示中文動作名稱與英文原名，購買時仍輸入英文原名。
 
 預設使用內建霞鶩文楷。介面可即時切換簡繁，35 張貼圖固定使用簡體，可在設定中關閉。
 
@@ -135,7 +137,9 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 Client-side Simplified and Traditional Chinese localization for **Lethal Company V81**. Translates menus, HUD, key prompts, terminal info, and popular mods at render time without modifying gameplay data or breaking English terminal commands. Hosts and other players do not need to install it.
 
-**In development** · Chinese prompts now explain when the host closes a lobby and show the bound key for Empty Bag. The TooManyEmotes and BetterEmotesV81 wheels keep favorite stars and shortcuts. Huntdown and EmployeeAssignmentsRevived gain Chinese objectives, progress updates, and rewards.
+**New in 0.1.6** · Disconnect messages distinguish a lobby closed by the host from a server shutdown. Empty Bag shows your assigned key. Chinese objective, progress and reward text covers all 38 `Huntdown` mission types and tasks in `EmployeeAssignmentsRevived`.
+
+The `TooManyEmotes` and `BetterEmotesV81` wheels now have 353 Chinese text entries and retain colors, favorite stars and shortcuts. The `TooManyEmotes` shop and receipts display both names so you can order by typing the English name.
 
 The bundled LXGW WenKai font works offline. Switch interface text between Simplified and Traditional Chinese at any time. The 35 optional textures use Simplified Chinese only.
 
