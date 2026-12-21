@@ -46,6 +46,7 @@ foreach (bool tw in new[] { false, true, false })
 {
     LethalChineseConfig.IsTraditional = tw;
     LethalChineseConfig.Change();
+    Expect("> Online", tw ? "> 線上" : "> 在线");
     string commands = tw ? "輸入 help 查指令 | moons 查航線 | store 看商店" : "输入 help 查指令 | moons 查航线 | store 看商店";
     Expect("Type help for a list of commands.", commands);
     Expect("Type \"Help\" for a list of commands.", commands);

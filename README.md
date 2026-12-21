@@ -1,4 +1,4 @@
-> **0.1.7 更新**　修复管理器启动后菜单仍为英文的问题。更新后重启游戏即可。终端首页新增常用指令提示。
+> **0.1.7 更新**　修复管理器启动后菜单仍为英文的问题。更新后重启游戏即可。启动页为推荐标记留出间距，终端首页新增常用指令提示。
 >
 > **New in 0.1.7** · Fixed English menus on affected mod manager profiles. Restart once after updating. The terminal welcome screen now shows common commands.
 

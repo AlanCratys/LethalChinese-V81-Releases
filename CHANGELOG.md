@@ -1,6 +1,7 @@
 ## 0.1.7 · 2026-12-21
 
 - 修复部分管理器配置下日志显示汉化已加载，启动选项和主菜单却仍为英文的问题。默认开启 ProtectManager，重启游戏即可生效。若其他模组需要查找可见的管理对象，可关闭此项并重启。
+- 缩短启动页的在线选项，为推荐标记留出间距。 Shortened the online option to leave space for the recommendation label.
 - 终端欢迎页同时标出 help、moons 和 store 的用途，简繁中文均可用。指令仍用英文输入。
 - Fixed English menus after successful initialization on some mod manager profiles. ProtectManager defaults to on. Disable it and restart if a mod needs a visible loader object.
 - The terminal welcome screen now explains help, moons and store in both Chinese variants. Type the English commands as usual.
