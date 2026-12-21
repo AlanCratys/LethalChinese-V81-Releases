@@ -1,9 +1,13 @@
+## 0.1.7 · 2026-12-21
+
+ALAN_TEAM 使用 AI 辅助开发启动保护与终端提示。参考 [LC Chinese Project v3.4.1](https://github.com/Auuueser/LC-Chinese-Project)（Auuueser，MIT）公开说明中的终端易用性设计，本次新增提示独立编写。保留既有上游署名及许可，见 licenses/LC-Chinese-MIT.txt。
+
 ## 来源及修改说明 · 2026-12-20
 LC Chinese Project（https://github.com/Auuueser/LC-Chinese-Project），Copyright (c) 2026 Auuueser，MIT。完整版权及授权条款见 licenses/LC-Chinese-MIT.txt。
 本发行版将以下沿用或改编范围一并归属于上游：中文贴图底稿、公司广播及电视提示等字幕和时序、内置界面及终端译文中的沿用部分、字幕播放与文本替换等相关程序实现。ALAN_TEAM 对贴图做旧与排版、字幕显示、简繁切换及 V81 兼容进行了调整。历史混合词库未直接打包，不能据此推断现存内容均为原创。这里按功能范围保留许可，不对每行代码或每条译文的来源作排他认定。
 字体为霞鹜文楷的精简重命名版本，按 SIL OFL 1.1 分发。licenses/THIRD_PARTY_LICENSES.md 为上游随附说明，并非本包实际安装清单。
 
-[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.6)
+[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7)
 
 # 资源来源与分发边界 · 2026-12-14
 

@@ -1,3 +1,7 @@
+## 0.1.7 · 2026-12-21
+
+ALAN_TEAM 使用 AI 辅助开发启动保护与终端提示。参考 [LC Chinese Project v3.4.1](https://github.com/Auuueser/LC-Chinese-Project)（Auuueser，MIT）公开说明中的终端易用性设计，本次新增提示独立编写。保留既有上游署名及许可，见 licenses/LC-Chinese-MIT.txt。
+
 ## 0.1.6 · 2026-12-20
 
 TooManyEmotes 2.3.15 兼容文本依据 FlipMods / cmooref17 的原版英文界面及终端格式编写。https://github.com/cmooref17/Lethal-Company-TooManyEmotes 。未打包其代码、DLL、动画或音频，第三方权利归原作者。
@@ -18,4 +22,4 @@ Game and mod strings are used as matching keys. Rights to third-party game conte
 AI 辅助开发声明 / AI disclosure — ALAN_TEAM 使用 AI 辅助编写代码、文档、图标与离线测试。
 
 Corresponding source for 0.1.5 (free download via Code → Download ZIP)
-https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.6
+https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7

@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "ALAN_TEAM"
 name = "LethalChinese"
-versionNumber = "0.1.6"
-description = "V81 纯客户端简繁汉化，覆盖界面、终端、任务、舞蹈轮盘与常用模组提示。内置离线霞鹜文楷和 35 张中文贴图。Client-side Chinese for V81 menus, terminal, missions, emote wheels and mod prompts. Includes an offline font and 35 localized textures."
+versionNumber = "0.1.7"
+description = "V81 简繁汉化，默认保护管理器启动流程，终端首页提示常用指令。包含离线文楷、35 张中文贴图和模组汉化。Client-side Chinese for V81 with startup protection, terminal command hints, an offline font, 35 textures and mod translations."
 websiteUrl = "https://github.com/AlanCratys/LethalChinese-V81-Releases"
 containsNsfwContent = false
 

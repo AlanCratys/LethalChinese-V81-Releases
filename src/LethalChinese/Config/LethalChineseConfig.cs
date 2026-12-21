@@ -28,6 +28,7 @@ internal static class LethalChineseConfig
     public static ConfigEntry<string> FontName { get; private set; } = null!;
     public static ConfigEntry<MoonNameStyle> MoonStyle { get; private set; } = null!;
     public static ConfigEntry<bool> EnableWeatheredTextures { get; private set; } = null!;
+    public static ConfigEntry<bool> ProtectManager { get; private set; } = null!;
     public static ConfigEntry<bool> EnableModCompat { get; private set; } = null!;
     public static ConfigEntry<bool> EnableLethalConfigTranslation { get; private set; } = null!;
     public static ConfigEntry<bool> EnableEastAsianAndEmojiFallback { get; private set; } = null!;
@@ -74,6 +75,12 @@ internal static class LethalChineseConfig
             "EnableWeatheredTextures",
             true,
             "（仅客户端，修改后重启生效，默认 true）开启后启用写实工业做旧中文标牌贴图（基于 HDRP/Lit 材质，正确接收光照与阴影，无自发光）；关闭后保持游戏原版英文贴图。");
+
+        ProtectManager = config.Bind(
+            "03 第三方模组兼容 / ModCompat",
+            "ProtectManager",
+            true,
+            "启动时保护共用的 BepInEx 管理对象，防止进入菜单时汉化失效。关闭后沿用全局设置，重启生效。\nProtect the shared BepInEx manager during startup. Disable to follow BepInEx.cfg. Restart required.");
 
         EnableModCompat = config.Bind(
             "03 第三方模组兼容 / ModCompat",
@@ -175,6 +182,7 @@ internal static class LethalChineseConfig
             TryAddTextDropdown(addConfigItem, FontName, availableFonts, requiresRestart: false);
             TryAddEnumDropdown(addConfigItem, MoonStyle, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnableWeatheredTextures, requiresRestart: true);
+            TryAddBoolCheckbox(addConfigItem, ProtectManager, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, EnableModCompat, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, EnableLethalConfigTranslation, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnableEastAsianAndEmojiFallback, requiresRestart: false);

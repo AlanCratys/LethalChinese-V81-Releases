@@ -1,11 +1,11 @@
-> **0.1.6 更新**　简繁中文现已支持动作轮盘、任务进度和腰包按键提示。`TooManyEmotes` 的商店和购买回执会并列显示中文动作名和英文原名，购买时仍输入英文原名。
+> **0.1.7 更新**　修复管理器启动后菜单仍为英文的问题。更新后重启游戏即可。终端首页新增常用指令提示。
 >
-> **New in 0.1.6** · Both Chinese variants now cover emote wheels, mission progress and bag controls. The `TooManyEmotes` shop and receipts show Chinese labels alongside the English names you type to order.
+> **New in 0.1.7** · Fixed English menus on affected mod manager profiles. Restart once after updating. The terminal welcome screen now shows common commands.
 
 <h1 align="center">LethalChinese</h1>
 
 <p align="center">
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.6" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.6-E35B18?style=flat-square"></a>
+  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.7" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.7-E35B18?style=flat-square"></a>
   <a href="https://store.steampowered.com/app/1966720/Lethal_Company/"><img alt="支持游戏版本 V81" src="https://img.shields.io/badge/%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC-V81-E35B18?style=flat-square"></a>
   <a href="https://bepinex.org/"><img alt="运行环境 BepInEx 5" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83-BepInEx%205-526D82?style=flat-square"></a>
 </p>
@@ -68,6 +68,12 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 以下模组均为可选项。只安装汉化即可使用原版游戏的中文界面。安装下列模组后，汉化会自动翻译相应的界面文字。
 
+### 管理器启动与终端提示
+
+默认开启 `ProtectManager`，本次运行期间隐藏并保护共用的 BepInEx 管理对象。无需修改 `BepInEx.cfg`。若其他模组依赖该对象可见，可在 LethalConfig 或 `ALAN_TEAM.LethalChinese.cfg` 中关闭此项并重启，恢复沿用全局设置。
+
+在终端输入 `help` 查指令、`moons` 查航线、`store` 看商店。首页提示会随简繁设置切换。
+
 ### 0.1.6 新增汉化内容
 
 断线提示会区分房主关闭房间和服务器关闭两种情况。以下内容已随 0.1.6 发布，简体和繁体中文均可使用。
@@ -110,6 +116,8 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 ## 核心特色
 
 面向 **致命公司（Lethal Company）V81** 的純用戶端中文化模組。僅於顯示層翻譯介面、HUD、終端與常用模組文字，**不修改遊戲資料層**，房主與隊友無須安裝，終端保留原版英文指令。
+
+**0.1.7**　修正透過模組管理器啟動後選單仍為英文的問題。更新後請重新啟動遊戲。終端機首頁新增常用指令提示。
 
 **0.1.6 新增漢化內容**　斷線提示會區分房主關閉房間與伺服器關閉。「清空腰包」會顯示你設定的按鍵。`Huntdown` 的 38 種任務及 `EmployeeAssignmentsRevived` 的任務目標、進度與獎勵均有中文提示。
 
@@ -157,4 +165,4 @@ The bundled LXGW WenKai font works offline. Switch interface text between Simpli
 
 </details>
 
-[完整对应源码与构建说明 · Corresponding source and build files · v0.1.6](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.6)
+[完整对应源码与构建说明 · Corresponding source and build files · v0.1.7](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7)

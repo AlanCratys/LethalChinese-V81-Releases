@@ -30,6 +30,15 @@ public sealed class Plugin : BaseUnityPlugin
         HarmonyInstance = new Harmony(PluginInfo.Guid);
 
         LethalChineseConfig.Initialize(Config, pluginRoot);
+        // The game can remove visible loader objects before the first menu.
+        // Mirror the loader's protection for this session without rewriting BepInEx.cfg.
+        if (LethalChineseConfig.ProtectManager.Value &&
+            (gameObject.hideFlags & UnityEngine.HideFlags.HideAndDontSave) != UnityEngine.HideFlags.HideAndDontSave)
+        {
+            gameObject.hideFlags |= UnityEngine.HideFlags.HideAndDontSave;
+            Log.LogInfo("[Startup] Protected the shared BepInEx manager for this session.");
+        }
+
         LocalizationEngine.Initialize(pluginRoot);
         FontEngine.Initialize(pluginRoot);
         HudLayoutService.Initialize();

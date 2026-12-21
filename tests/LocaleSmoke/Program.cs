@@ -46,6 +46,9 @@ foreach (bool tw in new[] { false, true, false })
 {
     LethalChineseConfig.IsTraditional = tw;
     LethalChineseConfig.Change();
+    string commands = tw ? "輸入 help 查指令 | moons 查航線 | store 看商店" : "输入 help 查指令 | moons 查航线 | store 看商店";
+    Expect("Type help for a list of commands.", commands);
+    Expect("Type \"Help\" for a list of commands.", commands);
     Expect("Disconnected due to host shutting down.", tw ? "房主已關閉房間，連線已斷開。" : "房主已关闭房间，连接已断开。");
     Expect("Disconnected due to server shutting down.", tw ? "伺服器已關閉，連線已斷開。" : "服务器已关闭，连接已断开。");
     Expect("Empty Bag: [E]", "清空腰包 : [E]");

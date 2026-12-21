@@ -1,3 +1,10 @@
+## 0.1.7 · 2026-12-21
+
+- 修复部分管理器配置下日志显示汉化已加载，启动选项和主菜单却仍为英文的问题。默认开启 ProtectManager，重启游戏即可生效。若其他模组需要查找可见的管理对象，可关闭此项并重启。
+- 终端欢迎页同时标出 help、moons 和 store 的用途，简繁中文均可用。指令仍用英文输入。
+- Fixed English menus after successful initialization on some mod manager profiles. ProtectManager defaults to on. Disable it and restart if a mod needs a visible loader object.
+- The terminal welcome screen now explains help, moons and store in both Chinese variants. Type the English commands as usual.
+
 ## 0.1.6 · 2026-12-20
 
 - TooManyEmotes 动作商店及购买回执增加中文动作名，保留可输入的英文原名、颜色与价格，标明已购买状态。
