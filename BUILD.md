@@ -12,4 +12,4 @@ LethalChinese starts at 0.1.0. Increment the patch component once per published 
 
 Bundled font: use the checked-in WenKaiV81-Regular.ttf subset derived from LXGW WenKai v1.530, with SHA-256 and OFL attribution documented in PROVENANCE.md. Developer checkouts store it in assets/fonts/.
 
-Keep the 35 verified PNGs under assets/textures/. The build checks texture-hashes.json.
+Keep the 35 verified PNG/JPG textures under assets/textures/. The build checks texture-hashes.json.

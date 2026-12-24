@@ -5,7 +5,7 @@ using LethalChinese.Localization;
 
 string root = Path.GetFullPath(args.FirstOrDefault(a => !a.StartsWith("--")) ?? ".");
 string[] sources = args.Contains("--stdin")
-    ? JsonSerializer.Deserialize<string[]>(Console.In.ReadToEnd())!
+    ? JsonSerializer.Deserialize<string[]>(Console.In.ReadToEnd().TrimStart('\uFEFF'))!
     : [];
 string path = Path.Combine(root, "assets", "locales", "zh-CN");
 var actions = JsonSerializer.Deserialize<Dictionary<string, string>>(
@@ -86,10 +86,20 @@ foreach (bool tw in new[] { false, true, false })
         || EmoteLabels.Translate("Mine") != "我的")
         throw new Exception("Wheel label, favorite, counter or key changed");
     var labels = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(
-        Path.Combine(root, "assets", "locales", tw ? "zh-TW" : "zh-CN", "mod-ui.json")))!;
-    const string wheelPrefix = "EmoteWheel/";
-    foreach (var (key, label) in labels.Where(pair => pair.Key.StartsWith(wheelPrefix, StringComparison.Ordinal)))
+        Path.Combine(root, "assets", "locales", "zh-CN", "mod-ui.json")))!;
+    Dictionary<string, string>? twOverrides = null;
+    if (tw)
     {
+        var ovPath = Path.Combine(root, "assets", "locales", "zh-TW", "overrides.json");
+        if (File.Exists(ovPath))
+            twOverrides = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ovPath))!;
+    }
+    const string wheelPrefix = "EmoteWheel/";
+    foreach (var (key, cnLabel) in labels.Where(pair => pair.Key.StartsWith(wheelPrefix, StringComparison.Ordinal)))
+    {
+        var label = tw
+            ? (twOverrides != null && twOverrides.TryGetValue(key, out var ov) ? ov : ChineseVariantConverter.ToTraditional(cnLabel))
+            : cnLabel;
         var title = key[wheelPrefix.Length..].ToUpperInvariant();
         if (EmoteLabels.Translate($"<color=#AB12CD>{title}</color> *") != $"<color=#AB12CD>{label}</color> *")
             throw new Exception($"Wheel translation failed for {title}");
@@ -267,6 +277,266 @@ foreach (bool tw in new[] { false, true, false })
         tw ? "顯示屍花感染進度，並提供原版 HUD、佈局和截圖測試選項。HUD 測試顯示可在遊戲內即時切換。"
            : "显示尸花感染进度，并提供原版 HUD、布局和截图测试选项。HUD 测试显示可在游戏内实时切换。");
     Expect("Blep2","Blep2"); // Unknown identifier, keep verbatim pending UI evidence.
+
+    // --- BrutalCompanyMinus & BrutalCompanyMinusExtraReborn compatibility tests ---
+    {
+        // 1. Vanilla BCM <br> panel
+        string bcmPanel = "<br>Events:<br>-<color=#FF0000>Nightmare facility</color><br>-<color=#00FF00>Everything is on sale!!!!</color><br>Difficulty: <color=#008000>Medium</color><br> -Difficulty:  <color=#008000>22.5</color><br> -Day:        <color=#00FF00>+5.0</color><br><br>Other:<br> -Scrap Value: x1.25<br> -Scrap Amount: x1.10<br> -Bonus enemy hp: +2";
+        string bcmOut = LocalizationEngine.Translate(bcmPanel);
+        if (!bcmOut.Contains(tw ? "隨機事件：" : "随机事件：") ||
+            !bcmOut.Contains("<color=#FF0000>" + (tw ? "噩夢設施" : "噩梦设施") + "</color>") ||
+            !bcmOut.Contains("<color=#00FF00>" + (tw ? "全場大甩賣！！！！" : "全场大甩卖！！！！") + "</color>") ||
+            !bcmOut.Contains(tw ? "當前難度：" : "当前难度：") ||
+            !bcmOut.Contains("<color=#008000>中等</color>") ||
+            !bcmOut.Contains(tw ? " -廢料價值：" : " -废料价值：") ||
+            !bcmOut.Contains(tw ? " -怪物額外血量：" : " -怪物额外血量："))
+            throw new Exception("BCM panel failed: " + bcmOut);
+
+        // 2. BCMER fully-colored long <br> panel (> 2048 chars test via repeating event lines + EventType Chances)
+        var bcmerSb = new System.Text.StringBuilder();
+        bcmerSb.Append("<br><color=#00FF00>EventType Chances:</color><br> <color=#00FF00>-</color><color=#8B008B>Insane</color><color=#00FF00>:   1.5%</color><br> <color=#00FF00>-</color><color=#FF0000>Bad</color><color=#00FF00>:      25.0%</color><br><color=#00FF00>Difficulty:</color> <color=#FF0000>Hard</color><br><color=#00FF00> -Difficulty:</color>  <color=#FF0000>35.0</color><br><color=#00FF00> -Heat:      </color><color=#FF0000>+12.0</color><br><color=#00FF00>Events:</color>");
+        for (int i = 0; i < 45; i++)
+            bcmerSb.Append("<br><color=#00FF00>-</color><color=#FF0000>You are going to want to burn this facility down.</color>");
+        string bcmerPanel = bcmerSb.ToString();
+        if (bcmerPanel.Length <= 2048) throw new Exception("Expected BCMER panel > 2048 chars");
+        string bcmerOut = LocalizationEngine.Translate(bcmerPanel);
+        if (!bcmerOut.Contains(tw ? "事件類型機率：" : "事件类型概率：") ||
+            !bcmerOut.Contains("<color=#8B008B>" + (tw ? "瘋狂" : "疯狂") + "</color>") ||
+            !bcmerOut.Contains("<color=#FF0000>" + (tw ? "困難" : "困难") + "</color>") ||
+            !bcmerOut.Contains(tw ? " -熱度：" : " -热度：") ||
+            !bcmerOut.Contains(tw ? "你會恨不得把整座設施一把火燒光。" : "你会恨不得把整座设施一把火烧光。"))
+            throw new Exception("BCMER long panel failed: " + bcmerOut.Substring(0, Math.Min(400, bcmerOut.Length)));
+
+        // 3. BCM/BCMER system chat announcements
+        string chatEv = DynamicTranslator.TranslateSystemChat("<color=#FFFFFF>Events:</color>");
+        if (chatEv != "<color=#FFFFFF>" + (tw ? "隨機事件：" : "随机事件：") + "</color>")
+            throw new Exception("BCM chat header failed: " + chatEv);
+        string chatDesc = DynamicTranslator.TranslateSystemChat("<color=#FF0000>Your neck tingles...</color>");
+        if (chatDesc != "<color=#FF0000>" + (tw ? "你的後頸一陣發涼……" : "你的后颈一阵发凉……") + "</color>")
+            throw new Exception("BCM chat event desc failed: " + chatDesc);
+        string chatDue = DynamicTranslator.TranslateSystemChat("<color=#FF0000>Since you lack credits to pay the full fee, you will be due </color><color=#800000>120</color><color=#FF0000> on the next shipment.</color>");
+        if (!chatDue.Contains(tw ? "信用點不足" : "信用点不足") || !chatDue.Contains("<color=#800000>120</color>"))
+            throw new Exception("BCM chat fee failed: " + chatDue);
+
+        // 4. BCM/BCMER HUD & terminal commands
+        Expect("BOMBARDMENT IN 15 SECONDS", tw ? "15 秒後開始炮火轟炸" : "15 秒后开始炮火轰炸");
+        Expect("Format: (xScrapValue, xScrapAmount)", tw ? "格式：(×廢料價值, ×廢料數量)" : "格式：(×废料价值, ×废料数量)");
+        Expect("Arachnophobia will now be forced to occur.", tw ? "已強制安排事件 Arachnophobia 於次日觸發。" : "已强制安排事件 Arachnophobia 于次日触发。");
+        Expect("There are 15 items outside the ship, totaling a total of 640 altogether.",
+            tw ? "飛船船外共有 15 件物品，總價值 640。" : "飞船船外共有 15 件物品，总价值 640。");
+        string metaDesc = LocalizationEngine.Translate("[Descriptions]: Nightmare facility|I recommend bringing a vacuum cleaner.");
+        if (!metaDesc.Contains(tw ? "噩夢設施" : "噩梦设施") || !metaDesc.Contains(tw ? "吸塵器" : "吸尘器"))
+            throw new Exception("BCM MEVENTS descriptions failed: " + metaDesc);
+        Expect("MHELP     Provides help information for commands.",
+            tw ? "MHELP     顯示隨機事件指令的幫助說明。" : "MHELP     显示随机事件指令的帮助说明。");
+        Expect("MRANDOMWEIGHTDisplays details about your run.",
+            tw ? "MRANDOMWEIGHT  顯示當前存檔局次的隨機權重與詳情。" : "MRANDOMWEIGHT  显示当前存档局次的随机权重与详情。");
+    }
+
+    // --- InteractiveTerminalAPI & Lategame Upgrades compatibility tests ---
+    {
+        // 1. BoxedOutputScreen alignment & translation test (UpgradeStoreApplication)
+        string rawStore = string.Join("\n", new[]
+        {
+            " ╔═══════════════════╗",
+            "╭╢ Lategame Upgrades ╟──────────────────────────────╮",
+            "│╚═══════════════════╝                              │",
+            "│ Select an upgrade to purchase:                    │",
+            "│                                                   │",
+            "│ > <mark=#00FF0066><color=#FFFFFFFF>Drop Pod Thruster ●○○○  $500 (20% OFF)</color></mark>          │",
+            "│ > <mark=#66666633><color=#FFFFFFFF>  <color=#666666>Aluminium Coils   ○○○○    <color=#8B0000>750$</color></color></color></mark>              │",
+            "│     <color=#666666>Bargain Connectio ○○○○    <color=#8B0000>200$</color></color>              │",
+            "│   Beekeeper         ●●●   Maxed!                  │",
+            "│   <0> Amount of credits to convert   $0           │",
+            "│   Malware Broadcast       $650                    │",
+            "│   Leave                                           │",
+            "│           ╔═════════════════════════════╗         │",
+            "╰───────────╢ Sorted by: Alphabetical [F] ╟─────────╯",
+            "            ╚═════════════════════════════╝",
+            "                     Page 1/4                        "
+        });
+        string locStore = InteractiveTerminalTranslator.Rewrite(rawStore);
+        if (!locStore.Contains(tw ? "後期飛船升級" : "后期飞船升级") ||
+            !locStore.Contains(tw ? "空投艙推進器" : "空投舱推进器") ||
+            !locStore.Contains(tw ? "鋁製電擊線圈" : "铝制电击线圈") ||
+            !locStore.Contains(tw ? "特價人脈" : "特价人脉") ||
+            !locStore.Contains(tw ? "養蜂專家" : "养蜂专家") ||
+            !locStore.Contains(tw ? "已滿級" : "已满级") ||
+            !locStore.Contains(tw ? "(立減20%)" : "(立减20%)") ||
+            !locStore.Contains(tw ? "惡意軟體廣播器" : "恶意软件广播器") ||
+            !locStore.Contains(tw ? "排序：按名稱 [F]" : "排序：按名称 [F]") ||
+            !locStore.Contains(tw ? "第 1/4 頁" : "第 1/4 页"))
+            throw new Exception("ITA store translation failed:\n" + locStore);
+
+        if (DisplayWidthUtil.DisplayWidth("<0> 测试") != 8 || DisplayWidthUtil.DisplayWidth("<color=#FF0000>测试</color>") != 4)
+            throw new Exception("DisplayWidthUtil literal <0> vs TMP tag width mismatch");
+
+        // Verify EVERY boxed row (╭...╮, │...│, ╰...╯) has identical display width!
+        int expectedBoxWidth = -1;
+        foreach (var line in locStore.Split('\n'))
+        {
+            if (line.StartsWith("╭") || line.StartsWith("│") || line.StartsWith("╰"))
+            {
+                int w = DisplayWidthUtil.DisplayWidth(line);
+                if (expectedBoxWidth < 0) expectedBoxWidth = w;
+                else if (w != expectedBoxWidth)
+                    throw new Exception($"ITA box alignment mismatch (got {w}, expected {expectedBoxWidth}) on line:\n{line}\nFull:\n{locStore}");
+            }
+        }
+
+        // 2. BoxedScreen wrapped upgrade info & world-building (both individual & shared variants)
+        string rawDetail = string.Join("\n", new[]
+        {
+            " ╔═══════════╗",
+            "╭╢ Locksmith ╟──────────────────────────────────────╮",
+            "│╚═══════════╝                                      │",
+            "│ - Allows you to pick door locks by completing a   │",
+            "│ minigame.                                         │",
+            "│ - Decreases the zap gun's cooldown by 40%         │",
+            "│ On-the-job training package that supplies you     │",
+            "│ with proprietary knowledge of the 'Ram, Scan,     │",
+            "│ Bump' technique for bypassing The Company's       │",
+            "│ proprietary Low-Tech Manual Security Doors'       │",
+            "│ security system. Comes with an 'all-nines-notched'│",
+            "│ key, a rubber gasket, and a plastic handle on a   │",
+            "│ metal rod .                                       │",
+            "│                                                   │",
+            "│ > <mark=#00FF0066><color=#FFFFFFFF>Purchase with Company Credits</color></mark>                   │",
+            "│   Cancel                                          │",
+            "╰───────────────────────────────────────────────────╯"
+        });
+        string locDetail = InteractiveTerminalTranslator.Rewrite(rawDetail);
+        if (!locDetail.Contains(tw ? "開鎖大師" : "开锁大师") ||
+            !locDetail.Contains(tw ? "撬鎖小遊戲" : "撬锁小游戏") ||
+            !locDetail.Contains(tw ? "電擊槍冷卻時間縮短 40%" : "电击枪冷却时间缩短 40%") ||
+            !locDetail.Contains(tw ? "在職培訓禮包" : "在职培训礼包") ||
+            !locDetail.Contains(tw ? "使用公司信用點購買" : "使用公司信用点购买"))
+            throw new Exception("ITA detail translation failed:\n" + locDetail);
+        int detailW = -1;
+        foreach (var line in locDetail.Split('\n'))
+        {
+            if (line.StartsWith("╭") || line.StartsWith("│") || line.StartsWith("╰"))
+            {
+                int w = DisplayWidthUtil.DisplayWidth(line);
+                if (detailW < 0) detailW = w;
+                else if (w != detailW)
+                    throw new Exception($"ITA detail box alignment mismatch ({w} vs {detailW}):\n{line}");
+            }
+        }
+
+        if (InteractiveTerminalTranslator.Rewrite(locStore) != locStore)
+            throw new Exception("ITA store Rewrite is not idempotent!");
+        if (InteractiveTerminalTranslator.Rewrite(locDetail) != locDetail)
+            throw new Exception("ITA detail Rewrite is not idempotent!");
+
+        // 3. LGU LVL lines, dynamic prompts, HUD & chat
+        Expect("LVL 1 - $200 - Increases max health by 20.", tw ? "等級 1 - $200 - 生命值上限提高 20 點。" : "等级 1 - $200 - 生命值上限提高 20 点。");
+        Expect("LVL 2 - $350/7 PC - Moon routing will be 15% cheaper", tw ? "等級 2 - $350/7 PC - 前往星球的航線費用降低 15%" : "等级 2 - $350/7 PC - 前往星球的航线费用降低 15%");
+        Expect("[Recent intern must enter the ship first]", tw ? "[新派遣的實習生須先返回飛船]" : "[新派遣的实习生须先返回飞船]");
+        Expect("Lockpick : [LMB]", tw ? "撬鎖 : [左鍵]" : "撬锁 : [左键]");
+        Expect("On cooldown... [12.5s]", tw ? "冷卻中…… [12.5秒]" : "冷却中…… [12.5秒]");
+        Expect("You currently have 5 PCs to use in the upgrade shop.", tw ? "你當前擁有 5 點玩家點數（PC），可用於升級商店。" : "你当前拥有 5 点玩家点数（PC），可用于升级商店。");
+        string lguChat1 = DynamicTranslator.TranslateSystemChat("<color=#FFFFFF>Stun Duration: 10.0 seconds.</color>");
+        if (lguChat1 != "<color=#FFFFFF>" + (tw ? "眩暈剩餘時長：10.0 秒。" : "眩晕剩余时长：10.0 秒。") + "</color>")
+            throw new Exception("LGU chat stun failed: " + lguChat1);
+        string lguChat2 = DynamicTranslator.TranslateSystemChat("<color=#FF0000>Beekeeper is active!</color>");
+        if (lguChat2 != "<color=#FF0000>" + (tw ? "升級「養蜂專家」已激活！" : "升级「养蜂专家」已激活！") + "</color>")
+            throw new Exception("LGU chat upgrade active failed: " + lguChat2);
+
+        // 4. Negative isolation tests: scoped BCM/ and LGU/ short keys must NEVER pollute bare English text or vanilla items!
+        Expect("Clock", tw ? "鬧鐘" : "闹钟"); // Vanilla scrap item stays "闹钟", NOT BCM/Clock ("满地时钟")!
+        if (!BrutalCompanyTranslator.TryLookupEventDescription("Clock", out var bcmClock) || bcmClock != (tw ? "滿地時鐘" : "满地时钟"))
+            throw new Exception("BCM/Clock scoped lookup failed: " + bcmClock);
+        foreach (var bare in new[] { "Leave", "Abort", "Data", "Balls", "Trash", "Ok", "Trees", "Horns", "Enjoy", "Birds", "Dogs" })
+            Expect(bare, bare);
+
+        // 5. Phase 2A deep LGU & BCMER tests
+        Expect("Thumper Flear Sample", tw ? "半身魚樣本" : "半身鱼样本");
+        Expect("Bracken Sample", tw ? "小黑樣本" : "小黑样本");
+        Expect("Night Vision Goggles", tw ? "夜視儀" : "夜视仪");
+        Expect("Demon Tome", tw ? "惡魔典籍" : "恶魔典籍");
+        Expect("Contracts", tw ? "契約任務" : "契约任务");
+        Expect("Alternative name for Beekeeper upgrade", tw ? "「養蜂專家」的自訂替代名稱" : "「养蜂专家」的自定义替代名称");
+        Expect("Press [N] to toggle Night Vision!!!", tw ? "按 [N] 開關夜視儀！！！" : "按 [N] 开关夜视仪！！！");
+        Expect("POLTERGEIST ALTAR", tw ? "騷靈祭壇" : "骚灵祭坛");
+        Expect("UNAUTHORIZED SHIPS DETECTED", tw ? "偵測到未經授權的飛船" : "检测到未经授权的飞船");
+        Expect("Grabbable Landmine", tw ? "手持地雷" : "手持地雷");
+        Expect("Kamikazie Bug", tw ? "自爆囤積蟲" : "自爆囤积虫");
+        Expect("NutSlayer", tw ? "胡桃殺手" : "胡桃杀手");
+        Expect("Anti Coil-Head", tw ? "反制彈簧頭" : "反制弹簧头");
+    }
+
+    // --- Emergency Dice (Original 1.1.26 & Updated 1.14.2) compatibility & isolation tests ---
+    {
+        // 1. Dice items, scan subtitles, store INFO & InputUtils keybinds
+        Expect("Emergency Die", tw ? "應急骰子" : "应急骰子");
+        Expect("The Gambler", tw ? "賭徒骰子" : "赌徒骰子");
+        Expect("The Saint", tw ? "聖徒骰子" : "圣徒骰子");
+        Expect("The Sacrificer", tw ? "獻祭骰子" : "献祭骰子");
+        Expect("Time Dice", tw ? "時光骰子" : "时光骰子");
+        Expect("Surfaced Die", tw ? "水下骰子" : "水下骰子");
+        Expect("Code Rebirth Die", tw ? "重生代碼骰子" : "重生代码骰子");
+        Expect("Steve Le Dice", tw ? "史蒂夫魚骰子" : "史蒂夫鱼骰子");
+        Expect("Lady Luck", tw ? "幸運女神" : "幸运女神");
+        Expect("DebugMenu", tw ? "應急骰子調試選單" : "应急骰子调试菜单");
+        Expect("Return to ship together", tw ? "與附近隊友攜物返船" : "与附近队友携物返船");
+        Expect("Spawned a bracken outside!", tw ? "室外刷出了一隻小黑！" : "室外刷出了一只小黑！");
+        Expect("A lot of maneaters spawned inside!", tw ? "室內刷出了大批食人蟲！" : "室内刷出了大批食人虫！");
+
+        // 2. Scoped DisplayTip & Debug Menu resolution (ED/)
+        if (!EmergencyDiceTranslator.TryTranslateTip("Rolled 6", out var r6) || r6 != (tw ? "擲出 6 點" : "掷出 6 点"))
+            throw new Exception("ED tip Rolled 6 failed: " + r6);
+        if (!EmergencyDiceTranslator.TryTranslateTip("Rolled 1...", out var r1) || r1 != (tw ? "擲出 1 點..." : "掷出 1 点..."))
+            throw new Exception("ED tip Rolled 1... failed: " + r1);
+        if (!EmergencyDiceTranslator.TryTranslateTip("Alarm", out var edAlarm) || edAlarm != (tw ? "警報詛咒" : "警报诅咒"))
+            throw new Exception("ED tip Alarm failed: " + edAlarm);
+        if (!EmergencyDiceTranslator.TryTranslateTip("Shotgun", out var edSg) || edSg != (tw ? "賜予霰彈槍" : "赐予霰弹枪"))
+            throw new Exception("ED tip Shotgun failed: " + edSg);
+        if (!EmergencyDiceTranslator.TryTranslateTip("Run", out var edRun) || edRun != (tw ? "快跑！" : "快跑！"))
+            throw new Exception("ED tip Run failed: " + edRun);
+
+        // 3. System chat roll announcements (both Updated & Original formats, with color tags)
+        string edChat1 = DynamicTranslator.TranslateSystemChat("<color=#00ffff>[Debug] Alice rolled a 6: Return to ship together</color>");
+        if (edChat1 != "<color=#00ffff>" + (tw ? "[調試] Alice 擲出了 6 點：與附近隊友攜物返船" : "[调试] Alice 掷出了 6 点：与附近队友携物返船") + "</color>")
+            throw new Exception("ED chat Updated failed: " + edChat1);
+        string edChat2 = DynamicTranslator.TranslateSystemChat("<color=#00ffff>A ghost rolled a Brutal: Alarm</color>");
+        if (edChat2 != "<color=#00ffff>" + (tw ? "一名幽靈 擲出了 殘酷事件：警報詛咒" : "一名幽灵 掷出了 残酷事件：警报诅咒") + "</color>")
+            throw new Exception("ED chat Brutal failed: " + edChat2);
+        string edChat3 = DynamicTranslator.TranslateSystemChat("<color=#00ffff>[Debug] Player: Bob rolled Shotgun</color>");
+        if (edChat3 != "<color=#00ffff>" + (tw ? "[調試] 玩家 Bob 擲出了「賜予霰彈槍」" : "[调试] 玩家 Bob 掷出了「赐予霰弹枪」") + "</color>")
+            throw new Exception("ED chat Orig failed: " + edChat3);
+        string edChat4 = DynamicTranslator.TranslateSystemChat("<color=#00ffff>Oops! Everyone is now wearing Alice's suit (ID 3)</color>");
+        if (!edChat4.Contains("Alice") || !edChat4.Contains(tw ? "宇航服（編號 3）" : "宇航服（编号 3）"))
+            throw new Exception("ED chat suit failed: " + edChat4);
+
+        // 4. Dynamic LethalConfig headers/descriptions & EDCFG scoped labels
+        Expect("Emergency Die Spawn rates", tw ? "應急骰子 生成權重" : "应急骰子 生成权重");
+        Expect("CustomEnemy1", tw ? "自訂怪物 1" : "自定义怪物 1");
+        Expect("Does the enemy Spawn inside for Custom1", tw ? "自訂事件 1 的怪物是否在室內生成" : "自定义事件 1 的怪物是否在室内生成");
+        Expect("Maximum number of Items to spawn for Custom2", tw ? "自訂事件 2 最多生成的物品數量" : "自定义事件 2 最多生成的物品数量");
+        Expect("Do traps of the type: Landmine move", tw ? "類型為「Landmine」的陷阱是否會自行移動" : "类型为「Landmine」的陷阱是否会自行移动");
+        if (!EmergencyDiceTranslator.TryTranslateConfigLabel("Clientside", out var edCfg1) || edCfg1 != (tw ? "用戶端設定" : "客户端设置"))
+            throw new Exception("EDCFG Clientside failed: " + edCfg1);
+        if (!EmergencyDiceTranslator.TryTranslateConfigLabel("Fly", out var edCfg2) || edCfg2 != (tw ? "自由飛行" : "自由飞行"))
+            throw new Exception("EDCFG Fly toggle failed: " + edCfg2);
+        string edLcInfo = LethalConfigTextFormatter.FormatConfigInfo(
+            "<b>Brutal Scale Type</b>\n\nSets how it scales\n0: Scales based off how many days, maxing out at 50 days\n1: Scales based off how much scrap is on the ship\n2: Scales based off how many days survived in a row\n3: Scales based off a combo of 0 and 1\n4: Disable Scaling\n\nDefault: 0");
+        if (!edLcInfo.Contains(tw ? "殘酷模式難度遞增方式" : "残酷模式难度递增方式") ||
+            !edLcInfo.Contains(tw ? "按總天數遞增" : "按总天数递增") ||
+            !edLcInfo.Contains(tw ? "預設值：0" : "默认值：0"))
+            throw new Exception("ED LethalConfigTextFormatter failed:\n" + edLcInfo);
+
+        // 5. Negative isolation tests: ED/ and EDCFG/ short words MUST NEVER leak into bare Translate() or overwrite vanilla!
+        Expect("Shotgun", tw ? "霰彈槍" : "霰弹枪"); // Vanilla stays "霰弹枪", NOT ED/Shotgun ("赐予霰弹枪")
+        Expect("Fly", tw ? "飛行" : "飞行"); // Vanilla stays "飞行", NOT ED/Fly ("自由飞行")
+        Expect("Alarm", tw ? "警報" : "警报"); // Vanilla stays "警报", NOT ED/Alarm ("警报诅咒")
+        Expect("Eggs", "蛋"); // Vanilla stays "蛋", NOT ED/Eggs ("爆炸彩蛋")
+        Expect("Swap", tw ? "交換" : "交换"); // Vanilla stays "交换", NOT ED/Swap ("两人换位")
+        Expect("Scrap", tw ? "廢料" : "废料"); // Vanilla stays "废料", NOT EDCFG/Scrap ("作为地图废料生成")
+        foreach (var bare in new[] { "Run", "Fans", "Stairs", "Brutal", "Gal", "Bald", "Penalty", "Awful" })
+            Expect(bare, bare);
+    }
+
     if (sources.Length > 0)
     {
         var unchanged = sources.Where(k => LocalizationEngine.Translate(k) == k).ToArray();
@@ -296,4 +566,79 @@ foreach (bool tw in new[] { false, true, false })
     }
 }
 if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count");
-Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN");
+
+// --- 0.2.0 Architecture & Performance Regression Tests ---
+{
+    // 1. Single-map case-sensitive conflict preservation
+    LethalChineseConfig.IsTraditional = false;
+    LethalChineseConfig.Change();
+    if (LocalizationEngine.CaseOverrideCount < 2)
+        throw new Exception($"Expected >=2 case-specific overrides, got {LocalizationEngine.CaseOverrideCount}");
+    Expect("QUIT", "退出游戏");
+    Expect("Quit", "退出");
+    Expect("NOW", "就是今天");
+    Expect("Now", "当前");
+
+    // 2. RegexRouter indexing coverage
+    if (LocalizationEngine.RegexCount < 80 || LocalizationEngine.IndexedRegexCount < LocalizationEngine.RegexCount * 0.7)
+        throw new Exception($"RegexRouter indexing too low: {LocalizationEngine.IndexedRegexCount}/{LocalizationEngine.RegexCount}");
+
+    // 3. TwoGenCache hot-entry survival across generation rotation
+    var cache = new TwoGenCache<string, int>(64, StringComparer.Ordinal);
+    cache.Set("hot_key", 999);
+    for (int i = 0; i < 70; i++) cache.Set($"cold_a_{i}", i);
+    // hot_key is now in Gen1; reading it promotes it back into Gen0
+    if (!cache.TryGetValue("hot_key", out int hv) || hv != 999)
+        throw new Exception("TwoGenCache failed Gen1 lookup");
+    for (int i = 0; i < 70; i++) cache.Set($"cold_b_{i}", i);
+    // After second rotation, cold_a_* are evicted, but promoted hot_key MUST still survive in Gen1!
+    if (!cache.TryGetValue("hot_key", out hv) || hv != 999)
+        throw new Exception("TwoGenCache failed hot promotion survival");
+
+    // 4. LethalConfigTextFormatter structured multi-line description + header + default footer
+    string rawLcInfo = "<b>Enable Alternative Currency System</b>\n\nAlternative Item Progression\nIf true, items retrieved can be used for ship upgrades.\n\n<b>*This config entry was automatically generated and may require a restart*</b>\n\nDefault: True\nMin: 0\nMax: 100";
+    string fmtInfo = LethalConfigTextFormatter.FormatConfigInfo(rawLcInfo);
+    if (!fmtInfo.Contains("此项由配置自动生成，修改后可能需要重启游戏。") ||
+        !fmtInfo.Contains("默认值：开启") ||
+        !fmtInfo.Contains("最小值：0") ||
+        !fmtInfo.Contains("最大值：100"))
+        throw new Exception("LethalConfigTextFormatter failed:\n" + fmtInfo);
+
+    // 5. On-demand modular pack gating (disabling LGU/BCM drops them cleanly with zero leak; re-enabling restores them)
+    ModLocaleRegistry.SetActivePacksForTesting(); // none active
+    LocalizationEngine.Reload();
+    int baseExact = LocalizationEngine.ExactCount;
+    if (LocalizationEngine.Translate("LGU/Beekeeper") != "LGU/Beekeeper")
+        throw new Exception("Expected LGU pack unloaded when inactive");
+    if (LocalizationEngine.Translate("BOMBARDMENT IN 15 SECONDS") != "BOMBARDMENT IN 15 SECONDS")
+        throw new Exception("Expected BCM pack unloaded when inactive");
+    ModLocaleRegistry.EnableAllPacks();
+    LocalizationEngine.Reload();
+    if (LocalizationEngine.ExactCount <= baseExact + 1000)
+        throw new Exception($"Expected modular packs to add >1000 entries ({baseExact} -> {LocalizationEngine.ExactCount})");
+
+    // 6. External user custom locale hot-reload (CN + TW override)
+    string tmpCustom = Path.Combine(Path.GetTempPath(), "lc_custom_smoke_" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        Directory.CreateDirectory(Path.Combine(tmpCustom, "zh-TW"));
+        File.WriteAllText(Path.Combine(tmpCustom, "my-mod.json"), "{\"Custom Demo Entry\":\"自定义测试条目\",\"QUIT\":\"自定义退出\"}");
+        File.WriteAllText(Path.Combine(tmpCustom, "zh-TW", "tw-fix.json"), "{\"Custom Demo Entry\":\"自訂正體測試\"}");
+        LocalizationEngine.SetCustomLocalesDir(tmpCustom);
+        LethalChineseConfig.IsTraditional = false;
+        LocalizationEngine.Reload();
+        Expect("Custom Demo Entry", "自定义测试条目");
+        Expect("QUIT", "自定义退出");
+        LethalChineseConfig.IsTraditional = true;
+        LocalizationEngine.Reload();
+        Expect("Custom Demo Entry", "自訂正體測試");
+    }
+    finally
+    {
+        LocalizationEngine.SetCustomLocalesDir(null);
+        LethalChineseConfig.IsTraditional = false;
+        LocalizationEngine.Reload();
+        if (Directory.Exists(tmpCustom)) Directory.Delete(tmpCustom, true);
+    }
+}
+Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN + 0.2.0 architecture suite");

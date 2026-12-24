@@ -39,11 +39,16 @@ public sealed class Plugin : BaseUnityPlugin
             Log.LogInfo("[Startup] Protected the shared BepInEx manager for this session.");
         }
 
-        LocalizationEngine.Initialize(pluginRoot);
+        ModCompatRegistry.DetectInstalledMods();
+        string? customLocalesDir = LethalChineseConfig.EnableCustomLocales.Value
+            ? Path.Combine(Paths.ConfigPath, "LethalChinese", "custom")
+            : null;
+        LocalizationEngine.Initialize(pluginRoot, customLocalesDir);
         FontEngine.Initialize(pluginRoot);
         HudLayoutService.Initialize();
         CorePatches.Install(HarmonyInstance);
         ModCompatHooks.InstallStartupHooks(HarmonyInstance);
+        ModCompatRegistry.InstallStartupModules(HarmonyInstance);
         if (LethalChineseConfig.EnableWeatheredTextures.Value &&
             Directory.Exists(Path.Combine(pluginRoot, "assets", "textures")))
         {
@@ -61,6 +66,8 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Start()
     {
+        // Re-probe plugins loaded alphabetically after ALAN_TEAM.LethalChinese so on-demand mod packs activate!
+        ModCompatRegistry.RefreshInstalledModsIfChanged();
         ModCompatHooks.InstallLobbyPasswordHooks(HarmonyInstance);
         PerformanceLog.Start(Config.Bind("Diagnostics", "PerformanceLogDirectory", "",
             "Local CSV output folder. Empty disables diagnostics. Restart after changing.\n[中文] （本地性能诊断，修改后重启生效，默认留空禁用）帧耗时 CSV 日志输出目录；填入有效文件夹路径后启用本地性能采样，留空则不采集。").Value);
@@ -83,6 +90,7 @@ public sealed class Plugin : BaseUnityPlugin
         PerformanceLog.Stop();
         ChatImeCompat.Shutdown();
         UiProtectionRegistry.Clear();
+        InteractiveTerminalCompat.ClearCache();
         KeycapTypographyService.ResetCache();
         PlayerNameCompatService.ResetSceneCache();
         TextureEngine.Shutdown();

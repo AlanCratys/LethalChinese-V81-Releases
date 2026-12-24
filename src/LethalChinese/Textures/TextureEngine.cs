@@ -142,6 +142,13 @@ internal static class TextureEngine
     private static int _deferredDoorMinFrame = -1;
     private const int MaxDeferredDoorsPerFrame = 2;
 
+    // 0.2.0 per-frame texture decode/DXT5 upload quota during budgeted scans (prevents multi-texture decode hitches on ship load)
+    private static readonly Queue<Renderer> DeferredDecodeRenderers = new();
+    private static readonly HashSet<int> QueuedDecodeRendererIds = new();
+    private static int _decodeQuotaFrame = -1;
+    private static int _newDecodesThisFrame;
+    private const int MaxNewTextureDecodesPerScanFrame = 1;
+
     public static void Initialize(string pluginRoot)
     {
         if (!LethalChineseConfig.EnableWeatheredTextures.Value)
@@ -164,6 +171,8 @@ internal static class TextureEngine
         DeferredFireExitDoors.Clear();
         QueuedFireExitDoorIds.Clear();
         _deferredDoorMinFrame = -1;
+        DeferredDecodeRenderers.Clear();
+        QueuedDecodeRendererIds.Clear();
 
         foreach (var state in RendererStates.Values)
         {
@@ -238,6 +247,8 @@ internal static class TextureEngine
         DeferredFireExitDoors.Clear();
         QueuedFireExitDoorIds.Clear();
         _deferredDoorMinFrame = -1;
+        DeferredDecodeRenderers.Clear();
+        QueuedDecodeRendererIds.Clear();
         PruneDestroyedStates();
         if (hadScan && CanRun())
             StartBudgetedScan(specificScene: null);
@@ -260,7 +271,7 @@ internal static class TextureEngine
     /// </summary>
     public static void Tick()
     {
-        if (_activeScanner == null && DeferredFireExitDoors.Count == 0)
+        if (_activeScanner == null && DeferredFireExitDoors.Count == 0 && DeferredDecodeRenderers.Count == 0)
             return;
 
         if (!CanRun())
@@ -270,10 +281,25 @@ internal static class TextureEngine
             DeferredFireExitDoors.Clear();
             QueuedFireExitDoorIds.Clear();
             _deferredDoorMinFrame = -1;
+            DeferredDecodeRenderers.Clear();
+            QueuedDecodeRendererIds.Clear();
             return;
         }
 
         int frame = Time.frameCount;
+        if (DeferredDecodeRenderers.Count > 0)
+        {
+            while (DeferredDecodeRenderers.Count > 0 && HasDecodeQuota(frame))
+            {
+                var r = DeferredDecodeRenderers.Dequeue();
+                if (r == null) continue;
+                QueuedDecodeRendererIds.Remove(r.GetInstanceID());
+                if (!r.gameObject.activeInHierarchy) continue;
+                ApplyToRenderer(r, cacheUnchanged: true, enforceDecodeQuota: true);
+            }
+            if (DeferredDecodeRenderers.Count == 0)
+                QueuedDecodeRendererIds.Clear();
+        }
         if (DeferredFireExitDoors.Count > 0 && frame >= _deferredDoorMinFrame)
         {
             int processed = 0;
@@ -492,9 +518,29 @@ internal static class TextureEngine
 
     private static void OnScanRenderer(Renderer renderer)
     {
-        _scanReplacedCount += ApplyToRenderer(renderer, cacheUnchanged: true);
+        _scanReplacedCount += ApplyToRenderer(renderer, cacheUnchanged: true, enforceDecodeQuota: true);
         if (FireExitSignService.TryApplyToDoorRenderer(renderer))
             _scanFireExitCount++;
+    }
+
+    private static bool HasDecodeQuota(int frame)
+    {
+        if (_decodeQuotaFrame != frame)
+        {
+            _decodeQuotaFrame = frame;
+            _newDecodesThisFrame = 0;
+        }
+        return _newDecodesThisFrame < MaxNewTextureDecodesPerScanFrame;
+    }
+
+    private static void ConsumeDecodeQuota(int frame)
+    {
+        if (_decodeQuotaFrame != frame)
+        {
+            _decodeQuotaFrame = frame;
+            _newDecodesThisFrame = 0;
+        }
+        _newDecodesThisFrame++;
     }
 
     private static void OnScanActiveDoor(EntranceTeleport door)
@@ -503,7 +549,7 @@ internal static class TextureEngine
             _scanFireExitCount++;
     }
 
-    private static int ApplyToRenderer(Renderer? renderer, bool cacheUnchanged)
+    private static int ApplyToRenderer(Renderer? renderer, bool cacheUnchanged, bool enforceDecodeQuota = false)
     {
         if (renderer == null)
             return 0;
@@ -530,13 +576,19 @@ internal static class TextureEngine
         Material[]? replacedMaterials = null;
         List<int>? localizedOrigIds = null;
         int replacedSlots = 0;
+        bool deferredDueToQuota = false;
 
         for (int i = 0; i < SharedMaterialsScratch.Count; i++)
         {
             var original = SharedMaterialsScratch[i];
             if (original == null) continue;
 
-            var clone = GetOrCreateClonedMaterial(original, cacheUnchanged);
+            var clone = GetOrCreateClonedMaterial(original, cacheUnchanged, enforceDecodeQuota, out bool hitQuota);
+            if (hitQuota)
+            {
+                deferredDueToQuota = true;
+                continue;
+            }
             if (clone == null || ReferenceEquals(clone, original))
                 continue;
 
@@ -555,6 +607,9 @@ internal static class TextureEngine
         }
 
         SharedMaterialsScratch.Clear();
+        if (deferredDueToQuota && QueuedDecodeRendererIds.Add(rendererId))
+            DeferredDecodeRenderers.Enqueue(renderer);
+
         if (replacedSlots == 0 || replacedMaterials == null || originalMaterials == null)
             return 0;
 
@@ -563,8 +618,9 @@ internal static class TextureEngine
         return replacedSlots;
     }
 
-    private static Material? GetOrCreateClonedMaterial(Material original, bool cacheUnchanged)
+    private static Material? GetOrCreateClonedMaterial(Material original, bool cacheUnchanged, bool enforceDecodeQuota, out bool hitQuota)
     {
+        hitQuota = false;
         int matId = original.GetInstanceID();
         if (cacheUnchanged && UnchangedMaterialIdsThisFrame.Contains(matId))
             return original;
@@ -583,6 +639,18 @@ internal static class TextureEngine
             if (cacheUnchanged)
                 UnchangedMaterialIdsThisFrame.Add(matId);
             return original;
+        }
+
+        bool isUncached = !LoadedTextures.ContainsKey(pngFile) && !FailedTextures.Contains(pngFile);
+        if (enforceDecodeQuota && isUncached)
+        {
+            int frame = Time.frameCount;
+            if (!HasDecodeQuota(frame))
+            {
+                hitQuota = true;
+                return original;
+            }
+            ConsumeDecodeQuota(frame);
         }
 
         var localizedTex = LoadTextureAsset(pngFile, originalTex);

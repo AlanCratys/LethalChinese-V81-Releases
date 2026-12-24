@@ -16,6 +16,7 @@ internal static class UiProtectionRegistry
     public const byte FlagControlTip = 8;
     public const byte FlagPhysicalKey = 16;
     public const byte FlagEmoteWheel = 32;
+    public const byte FlagEmergencyDiceUi = 64;
 
     private sealed class Entry
     {

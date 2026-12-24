@@ -1,3 +1,22 @@
+## 0.2.0 · 2026-12-24
+
+### 架构与性能优化
+- **单主源 + 繁中差量覆盖**：词库改为 `zh-CN/` 单主源与 3 份精简繁中差量文件，切换语言加载时一次性生成内存映射（运行时零简繁转换开销），并补齐 67 组常用繁简字对及地区/量词规则。
+- **按需模块化词库**：将 `Lategame Upgrades`、`Brutal Company Minus`、`Emergency Dice` 独立拆分为按需模块词库；未安装对应模组时零内存与热路径开销，安装后自动识别激活。
+- **翻译引擎与渲染提速**：合并精确词表为单字典 + 微型大小写覆写表；新增锚点分桶正则路由（113/114 条行级正则自动建索引）、双代晋升有界缓存消除清空抖动，以及飞船加载期贴图单帧新解码上传配额。
+- **实用新功能**：新增 `LethalConfig` 多行配置描述与默认/最值页脚结构化整块翻译；新增外置自定义词库目录 `BepInEx/config/LethalChinese/custom/`（支持简繁覆写与 `LethalConfig` 一键「重载词库」热重载）；开启 `CollectMissing` 时同步导出扁平可直填的 `LethalChinese.custom-template.json`。
+
+### 热门大型模组深度汉化（纯显示层，保留全部英文指令与多人联机兼容）
+- **Lategame Upgrades（后期飞船升级）v3.14.3 + Interactive Terminal API v1.3.3**：覆盖全部 63 项飞船/个人升级（含 17 字符截断显示名）、等级说明与个人/共享世界观、`lgu` / `contract` / 点数兑换等交互终端按东亚视觉宽度对齐重绘、14 种怪物样本、契约与商店道具、11 项键位、`InfoStrings` 终端详情与 603 项 `LethalConfig` 配置。
+- **随机事件（Brutal Company Minus v0.13.22 & BrutalCompanyMinusExtraReborn v2.3.0）**：覆盖合并去重后 231 个独立事件共 908 条描述、两版本 `EventGUI` 面板（自动挂载中文字体回退并保护键帽 `K`）、血月静电与面具掉落隐藏提示、自定义实体（手持地雷/手持机枪/自爆囤积虫/胡桃杀手/反制弹簧头等）、系统聊天事件/运费播报与 `moons` / `MHELP` / `MEVENTS` 等终端输出；不改动联机网络同步变量。
+- **应急骰子（Emergency Dice v1.1.26 & Emergency Dice Updated v1.14.2）**：覆盖全部 222 个随机效果名称与提示、9 种骰子道具与扫描副标题、商店 `INFO`、幸运女神（Lady Luck）、调试/选效果菜单、`InputUtils` 键位、两版本聊天掷骰播报与 200+ 项 `LethalConfig` 配置；短词严格作用域隔离，不污染原版物品与界面。
+
+### 安装包体积大幅缩减（约 -33%）
+- 35 张本地化贴图基于干净源图统一优化（`TetraChemicalTexLocalized` 规范降至 1024×1024，不透明 `YellowMineDoor` 转为高质量 JPEG，`FireExitLabel.png` 及所有透明 PNG 保持无损透明，贴图体积下降 28.3%）。
+- 内置离线楷体 `WenKaiV81-Regular.ttf` 重新精简为 5,427 字形（100% 覆盖全部简繁词库、GB2312 一级 3,755 常用简体及对应繁体与终端制表符，冷门生僻字由系统字体无缝回退，字体体积下降 45.5%），保留 SIL OFL 1.1 合规家族名 `WenKai V81`。
+
+- Major 0.2.0 release: single-master `zh-CN` + delta `zh-TW` overlay, on-demand modular mod packs, bucketed regex router & two-generation cache, structured `LethalConfig` multi-line formatter, and external `custom/` locale hot-reload. Added full display-layer Chinese support for `Lategame Upgrades` (with CJK-aligned `Interactive Terminal API` boxes), `Brutal Company Minus` / `BCMER`, and `Emergency Dice` (1.1.26 & Updated 1.14.2). Re-optimized textures and 5,427-glyph `WenKai V81` subset shrink the runtime package by ~33%.
+
 ## 0.1.7 · 2026-12-21
 
 - 修复部分管理器配置下日志显示汉化已加载，启动选项和主菜单却仍为英文的问题。默认开启 ProtectManager，重启游戏即可生效。若其他模组需要查找可见的管理对象，可关闭此项并重启。

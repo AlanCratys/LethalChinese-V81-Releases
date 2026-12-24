@@ -1,11 +1,7 @@
-> **0.1.7 更新**　修复管理器启动后菜单仍为英文的问题。更新后重启游戏即可。启动页为推荐标记留出间距，终端首页新增常用指令提示。
->
-> **New in 0.1.7** · Fixed English menus on affected mod manager profiles. Restart once after updating. The terminal welcome screen now shows common commands.
-
 <h1 align="center">LethalChinese</h1>
 
 <p align="center">
-  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.1.7" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.1.7-E35B18?style=flat-square"></a>
+  <a href="https://github.com/AlanCratys/LethalChinese-V81-Releases/releases"><img alt="模组版本 0.2.0" src="https://img.shields.io/badge/%E6%A8%A1%E7%BB%84%E7%89%88%E6%9C%AC-0.2.0-E35B18?style=flat-square"></a>
   <a href="https://store.steampowered.com/app/1966720/Lethal_Company/"><img alt="支持游戏版本 V81" src="https://img.shields.io/badge/%E6%B8%B8%E6%88%8F%E7%89%88%E6%9C%AC-V81-E35B18?style=flat-square"></a>
   <a href="https://bepinex.org/"><img alt="运行环境 BepInEx 5" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83-BepInEx%205-526D82?style=flat-square"></a>
 </p>
@@ -54,7 +50,8 @@
 | 外观与语言 | `MoonNameStyle` | `EnglishFirst` | `EnglishFirst`（如 `41 Experimentation (实验)`）/ `ChineseOnly`（`41 实验`） |
 | 贴图与视觉 | `EnableWeatheredTextures` | `true` | 开关 35 张中文贴图（修改后需重启）；关闭则保留原版英文贴图 |
 | 第三方兼容 | `EnableModCompat` | `true` | 开关内置第三方模组纯反射兼容层（修改后需重启） |
-| 诊断反馈 | `CollectMissing` | `false` | 默认关闭（零开销）；开启后生成专用 `LethalChinese.missing-report.json` |
+| 第三方兼容 | `EnableCustomLocales` | `true` | 加载 `BepInEx/config/LethalChinese/custom/` 下的用户自定义词库 JSON，支持在 `LethalConfig` 中一键热重载 |
+| 诊断反馈 | `CollectMissing` | `false` | 默认关闭（零开销）；开启后生成 `LethalChinese.missing-report.json` 与可直填补丁模板 `LethalChinese.custom-template.json` |
 
 如需使用自定义中文字体，将 `.ttf` / `.otf` / `.ttc` 放入以下目录并在 `LethalConfig` 中切换即可实时生效：
 
@@ -73,6 +70,16 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 默认开启 `ProtectManager`，本次运行期间隐藏并保护共用的 BepInEx 管理对象。无需修改 `BepInEx.cfg`。若其他模组依赖该对象可见，可在 LethalConfig 或 `ALAN_TEAM.LethalChinese.cfg` 中关闭此项并重启，恢复沿用全局设置。
 
 在终端输入 `help` 查指令、`moons` 查航线、`store` 看商店。首页提示会随简繁设置切换。
+
+### 0.2.0 架构升级与新增汉化内容
+
+0.2.0 起采用**单主源 + 繁中差量 + 按需模块化词库**架构：未安装下列大型模组时其词库与动态规则零内存加载；并支持玩家将自制词库放入 `BepInEx/config/LethalChinese/custom/` 后在 `LethalConfig` 中一键热重载。安装包同步瘦身约 33%（贴图与 5,427 字形离线文楷全面优化）。全部内容均为纯显示层渲染，简体和繁体中文均可使用：
+
+| 场景 | 汉化内容 |
+| --- | --- |
+| 应急骰子（原版 &amp; Updated） | `Theronguard-Emergency_Dice`（1.1.26）与 `slayer6409-Emergency_Dice_Updated`（1.14.2）：完整覆盖 222 个随机效果名称与提示、9 种骰子与扫描副标题、商店说明、幸运女神（Lady Luck）、调试/选效果菜单、`InputUtils` 键位、两版本聊天播报与 200+ 项 `LethalConfig` 配置；短词严格隔离，零污染原版词条 |
+| 后期飞船升级与交互终端 | `malco-Lategame_Upgrades`（3.14.3）与 `WhiteSpike-Interactive_Terminal_API`（1.3.3）：完整覆盖 63 项飞船/个人升级、14 种怪物样本、契约与商店道具、11 项键位、`LGU_InfoStrings` 详情页与 603 项 `LethalConfig` 配置说明；按东亚宽度对齐重绘交互终端方框，保留全部英文指令 |
+| 随机事件（BCM / BCMER） | `DrinkableWater-Brutal_Company_Minus`（0.13.22）与 `SoftDiamond-BrutalCompanyMinusExtraReborn`（2.3.0）：完整覆盖 231 个独立事件共 908 条描述、`EventGUI` 面板（自动中文字体回退并保护键帽 `K`）、血月/面具掉落隐藏提示、自定义实体（手持地雷/机枪/自爆囤积虫/胡桃杀手/反制弹簧头）与终端/聊天播报 |
 
 ### 0.1.6 新增汉化内容
 
@@ -106,6 +113,7 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 [GitHub 项目主页](https://github.com/AlanCratys/LethalChinese-V81-Releases) · [反馈问题](https://github.com/AlanCratys/LethalChinese-V81-Releases/issues) · [许可证](https://github.com/AlanCratys/LethalChinese-V81-Releases/blob/main/LICENSE)
 
 - 感谢 **Auuueser** 与 [LC Chinese Project](https://github.com/Auuueser/LC-Chinese-Project) 提供贴图、字幕、译文及相关程序实现（MIT）。归属与修改范围见 NOTICE.md 和 PROVENANCE.md。
+- 感谢 [Lategame Upgrades](https://github.com/Malcolm-Q/LC-LateGameUpgrades)（Malcolm / `malco`，MIT）、[Interactive Terminal API](https://github.com/WhiteSpike/InteractiveTerminalAPI)（WhiteSpike）、[Brutal Company Minus](https://github.com/Sylkadi/BrutalCompanyMinus)（Sylkadi / DrinkableWater）、[BrutalCompanyMinusExtraReborn](https://github.com/TheSoftDiamond/BrutalCompanyMinusExtraReborn)（TheSoftDiamond）以及 [Emergency Dice](https://github.com/Theronguard/EmergencyDice)（Theronguard）与 [Emergency Dice Updated](https://github.com/slayer6409/Emergency-Dice-Updated)（slayer6409）等上游社区模组作者；本汉化仅针对其公开英文界面文本提供纯显示层翻译，未包含任何上游代码或资源。
 - 感谢 [霞鹜文楷（LXGW WenKai）](https://github.com/lxgw/LxgwWenKai) 项目提供开源字体（SIL OFL 1.1，随包保留完整许可）。
 - 原创程序采用 **GPL-3.0-only** 许可（见 `LICENSE`），版权边界详见 `NOTICE.md`。
 - **AI 辅助开发声明**：`ALAN_TEAM` 使用 AI 辅助编写代码、文档、图标与离线测试。
@@ -116,6 +124,8 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 ## 核心特色
 
 面向 **致命公司（Lethal Company）V81** 的純用戶端中文化模組。僅於顯示層翻譯介面、HUD、終端與常用模組文字，**不修改遊戲資料層**，房主與隊友無須安裝，終端保留原版英文指令。
+
+**0.2.0 大版本升級**　重構為單主源 + 繁中差量與按需模組詞庫架構（未裝大型模組零佔用），新增玩家外置詞庫目錄 `BepInEx/config/LethalChinese/custom/` 與 `LethalConfig` 一鍵熱重載；完整新增 **Lategame Upgrades（後期飛船升級，含交互終端框線對齊）**、**隨機事件（Brutal Company Minus / BCMER）** 與 **應急骰子（Emergency Dice 原版與 Updated）** 純顯示層簡繁漢化；同步壓縮 35 張貼圖與精簡版霞鶩文楷，安裝包體積直降約 33%。
 
 **0.1.7**　修正透過模組管理器啟動後選單仍為英文的問題。更新後請重新啟動遊戲。終端機首頁新增常用指令提示。
 
@@ -145,6 +155,8 @@ BepInEx/plugins/ALAN_TEAM-LethalChinese/assets/fonts/
 
 Client-side Simplified and Traditional Chinese localization for **Lethal Company V81**. Translates menus, HUD, key prompts, terminal info, and popular mods at render time without modifying gameplay data or breaking English terminal commands. Hosts and other players do not need to install it.
 
+**New in 0.2.0** · Major architecture & size upgrade: single-master `zh-CN` + delta `zh-TW` overlay, on-demand modular mod packs (zero memory overhead when unused), indexed regex routing & two-generation caching, and external `BepInEx/config/LethalChinese/custom/` hot-reload with a one-click reload button in `LethalConfig`. Added full display-layer Chinese support for **Lategame Upgrades** (with CJK-aligned `Interactive Terminal API` box rendering), **Brutal Company Minus / BCMER**, and **Emergency Dice** (original & Updated). Re-optimized textures and the bundled WenKai V81 subset cut package size by ~33%.
+
 **New in 0.1.6** · Disconnect messages distinguish a lobby closed by the host from a server shutdown. Empty Bag shows your assigned key. Chinese objective, progress and reward text covers all 38 `Huntdown` mission types and tasks in `EmployeeAssignmentsRevived`.
 
 The `TooManyEmotes` and `BetterEmotesV81` wheels now have 353 Chinese text entries and retain colors, favorite stars and shortcuts. The `TooManyEmotes` shop and receipts display both names so you can order by typing the English name.
@@ -165,4 +177,4 @@ The bundled LXGW WenKai font works offline. Switch interface text between Simpli
 
 </details>
 
-[完整对应源码与构建说明 · Corresponding source and build files · v0.1.7](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7)
+[完整对应源码与构建说明 · Corresponding source and build files · v0.2.0](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.0)

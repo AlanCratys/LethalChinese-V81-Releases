@@ -1,3 +1,8 @@
+## 0.2.0 · 2026-12-24
+
+- **词库架构与清室模组词库**：词库重构为 `assets/locales/zh-CN/` 单主源 + 按需模块包（`zh-CN/mods/{lgu,bcm,emergency-dice}.json`）+ `assets/locales/zh-TW/` 无损差量覆盖（`overrides.json` / `control-actions.json` / `regex-overrides.cfg`）。`lgu.json`（902 条）、`bcm.json`（924 条）、`emergency-dice.json`（744 条）及 `control-actions.json`（140 条）的新增英文原文均直接提取自 `malco-Lategame_Upgrades` 3.14.3、`WhiteSpike-Interactive_Terminal_API` 1.3.3、`DrinkableWater-Brutal_Company_Minus` 0.13.22、`SoftDiamond-BrutalCompanyMinusExtraReborn` 2.3.0、`Theronguard-Emergency_Dice` 1.1.26 与 `slayer6409-Emergency_Dice_Updated` 1.14.2 官方 Thunderstore 发行包；全部译文与纯反射兼容代码均由 ALAN_TEAM 在 AI 辅助下清室独立编写，零复用第三方汉化模组，未打包任何上游源码、DLL 或资产。
+- **贴图与字体瘦身**：基于既有 35 张成品源图统一优化（`TetraChemicalTexLocalized.jpg` 规范降至 1024×1024，完全不透明的 `YellowMineDoor` 转为高质量 JPEG，15 张 JPG 采用 4:2:0 优化渐进编码，`FireExitLabel.png` 及全部透明 PNG 保持无损透明，总大小 5.02 MB → 3.60 MB，最新清单见 `texture-hashes.json`）。`WenKaiV81-Regular.ttf` 重新基于开源霞鹜文楷 Regular v1.530 子集化为 5,427 字形（100% 覆盖全部简繁词库、源码用字、GB2312 一级 3,755 常用简体及对应繁体、ASCII/标点/框线符，保留 SIL OFL 1.1 RFN 家族名 `WenKai V81`，总大小 4.78 MB → 2.60 MB，新 SHA-256：`DB34AA1743C7C1CA8817308A84EA35490BAD6A503DA6187DFCD0471B94FD8815`）。
+
 ## 0.1.7 · 2026-12-21
 
 ALAN_TEAM 使用 AI 辅助开发启动保护与终端提示。参考 [LC Chinese Project v3.4.1](https://github.com/Auuueser/LC-Chinese-Project)（Auuueser，MIT）公开说明中的终端易用性设计，本次新增提示独立编写。保留既有上游署名及许可，见 licenses/LC-Chinese-MIT.txt。
@@ -7,7 +12,7 @@ LC Chinese Project（https://github.com/Auuueser/LC-Chinese-Project），Copyrig
 本发行版将以下沿用或改编范围一并归属于上游：中文贴图底稿、公司广播及电视提示等字幕和时序、内置界面及终端译文中的沿用部分、字幕播放与文本替换等相关程序实现。ALAN_TEAM 对贴图做旧与排版、字幕显示、简繁切换及 V81 兼容进行了调整。历史混合词库未直接打包，不能据此推断现存内容均为原创。这里按功能范围保留许可，不对每行代码或每条译文的来源作排他认定。
 字体为霞鹜文楷的精简重命名版本，按 SIL OFL 1.1 分发。licenses/THIRD_PARTY_LICENSES.md 为上游随附说明，并非本包实际安装清单。
 
-[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7)
+[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.0)
 
 # 资源来源与分发边界 · 2026-12-14
 
@@ -30,6 +35,6 @@ ALAN_TEAM 的 core.json、terminal.json、mod-compat.cfg 由本项目脚本和�
 ## 随包字体
 
 - 源自 [LXGW WenKai Regular v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530)（原始 SHA-256：`2D73EEA94AD808999D90C0000C239A84A33B09D4BC6AB6C5B8BBF1EDA8A7FC8B`）。
-- 0.1.4 使用 `fontTools.subset` 保留全部简繁译文、GB2312、Big5 常用字、ASCII 与终端制表符（共 9,350 字形），并按 SIL OFL 1.1 保留字体名称（RFN）条款重命名为 `WenKaiV81-Regular.ttf`（家族名 `WenKai V81`，不含保留名称）。
-- 精简后 SHA-256：`B00F60596B2ADB41FE28304000E209E5A270EFBF8276C42E0FC1B7932C3D3BD0`。
+- 0.2.0 重新使用 `fontTools.subset` 精简至 5,427 字形（覆盖全部简繁词库与源码用字、GB2312 一级 3,755 常用简体字及对应繁体字、ASCII、全角标点与终端制表符，去除 Unity TMP SDFAA 未使用的 TrueType hinting 及竖排表；冷门生僻字由系统字体无缝回退），仍按 SIL OFL 1.1 保留字体名称（RFN）条款命名为 `WenKaiV81-Regular.ttf`（家族名 `WenKai V81`，不含保留名称）。
+- 0.2.0 精简后 SHA-256：`DB34AA1743C7C1CA8817308A84EA35490BAD6A503DA6187DFCD0471B94FD8815`。
 - 原始 SIL OFL 1.1 许可证及版权声明见 `licenses/LXGW-WenKai-v1.530-OFL.txt`。字体只在包的运行时 `assets/fonts` 中存放一份。

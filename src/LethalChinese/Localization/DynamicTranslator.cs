@@ -1184,6 +1184,15 @@ internal static class DynamicTranslator
         if (string.IsNullOrEmpty(raw) || !LocalizationEngine.ContainsAsciiLetter(raw))
             return raw;
 
+        if (BrutalCompanyTranslator.TryTranslateChat(raw, out var brutalChat))
+            return brutalChat;
+
+        if (LategameUpgradesTranslator.TryTranslateChat(raw, out var lguChat))
+            return lguChat;
+
+        if (ModLocaleRegistry.IsEmergencyDiceActive && EmergencyDiceTranslator.TryTranslateChat(raw, out var edChat))
+            return edChat;
+
         var kb = ChatKickBanReasonRegex.Match(raw);
         if (kb.Success)
         {

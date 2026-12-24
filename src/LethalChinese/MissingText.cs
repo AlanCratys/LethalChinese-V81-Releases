@@ -17,6 +17,7 @@ internal static class MissingText
     private const int MaxEntriesPerSession = 1500;
     private const int MaxFileBytes = 2 * 1024 * 1024;
     private const string ReportFileName = "LethalChinese.missing-report.json";
+    private const string CustomTemplateFileName = "LethalChinese.custom-template.json";
     private const string SchemaVersion = "lethalchinese-missing-v1";
 
     private sealed class MissingEntry
@@ -113,6 +114,17 @@ internal static class MissingText
             if (File.Exists(path))
                 File.Delete(path);
             File.Move(tempPath, path);
+
+            // 0.2.0: Also emit a flat drop-in JSON template ready for BepInEx/config/LethalChinese/custom/
+            if (Entries.Count > 0)
+            {
+                string tplPath = Path.Combine(Paths.ConfigPath, CustomTemplateFileName);
+                string tplTmp = tplPath + ".tmp";
+                File.WriteAllText(tplTmp, BuildCustomTemplateJson(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                if (File.Exists(tplPath))
+                    File.Delete(tplPath);
+                File.Move(tplTmp, tplPath);
+            }
             dirty = false;
         }
         catch (Exception ex)
@@ -447,6 +459,25 @@ internal static class MissingText
         }
         if (Entries.Count > 0) sb.Append("\n  ");
         sb.Append("]\n");
+        sb.Append("}\n");
+        return sb.ToString();
+    }
+
+    private static string BuildCustomTemplateJson()
+    {
+        var flatKeys = new SortedSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < Entries.Count; i++)
+            flatKeys.Add(Entries[i].Text);
+
+        var sb = new StringBuilder(Math.Max(256, flatKeys.Count * 36));
+        sb.Append('{');
+        int idx = 0;
+        foreach (string k in flatKeys)
+        {
+            if (idx++ > 0) sb.Append(',');
+            sb.Append("\n  \"").Append(EscapeJson(k)).Append("\": \"\"");
+        }
+        if (idx > 0) sb.Append('\n');
         sb.Append("}\n");
         return sb.ToString();
     }

@@ -1,8 +1,8 @@
 {
   "name": "LethalChinese",
-  "version_number": "0.1.7",
+  "version_number": "0.2.0",
   "website_url": "https://github.com/AlanCratys/LethalChinese-V81-Releases",
-  "description": "V81 简繁汉化，默认保护管理器启动流程，终端首页提示常用指令。包含离线文楷、35 张中文贴图和模组汉化。Client-side Chinese for V81 with startup protection, terminal command hints, an offline font, 35 textures and mod translations.",
+  "description": "V81 简繁汉化 0.2.0：单主源与按需模块引擎、体积骤降 33%，含 LGU/随机事件/应急骰子、自定义热重载、离线文楷与 35 张贴图。Client-side V81 Chinese 0.2.0 with modular engine, LGU/BCM/Emergency Dice & custom locales.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2100"
   ]

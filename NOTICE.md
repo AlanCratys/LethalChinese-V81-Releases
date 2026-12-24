@@ -1,3 +1,14 @@
+## 0.2.0 · 2026-12-24
+
+在保留既有上游署名、MIT/OFL 许可及全部历史归属说明的基础上，ALAN_TEAM 使用 AI 辅助完成了单主源模块化词库重构、性能与体积优化，并独立编写了以下六个第三方模组的纯反射显示层兼容代码与清室简繁中文译文。本包仅从各上游官方发行包或公开仓库提取英文界面原文作为匹配键，未引入、改编或打包任何上游源码、DLL、贴图、字体或音频，原英文文本与模组权利归各自作者所有：
+
+- `malco-Lategame_Upgrades` v3.14.3（作者 Malcolm / `malco`，MIT 许可，https://github.com/Malcolm-Q/LC-LateGameUpgrades ）
+- `WhiteSpike-Interactive_Terminal_API` v1.3.3（作者 WhiteSpike，https://github.com/WhiteSpike/InteractiveTerminalAPI ，仅作纯显示层框线对齐适配）
+- `DrinkableWater-Brutal_Company_Minus` v0.13.22（原作者 Sylkadi / V81 维护 DrinkableWater，https://github.com/Sylkadi/BrutalCompanyMinus ，仅作纯显示层文本匹配）
+- `SoftDiamond-BrutalCompanyMinusExtraReborn` v2.3.0（作者 TheSoftDiamond / SoftDiamond，https://github.com/TheSoftDiamond/BrutalCompanyMinusExtraReborn ，仅作纯显示层文本匹配）
+- `Theronguard-Emergency_Dice` v1.1.26（作者 Theronguard，https://github.com/Theronguard/EmergencyDice ，仅作纯显示层文本匹配）
+- `slayer6409-Emergency_Dice_Updated` v1.14.2（维护作者 slayer6409，https://github.com/slayer6409/Emergency-Dice-Updated ，仅作纯显示层文本匹配）
+
 ## 0.1.7 · 2026-12-21
 
 ALAN_TEAM 使用 AI 辅助开发启动保护与终端提示。参考 [LC Chinese Project v3.4.1](https://github.com/Auuueser/LC-Chinese-Project)（Auuueser，MIT）公开说明中的终端易用性设计，本次新增提示独立编写。保留既有上游署名及许可，见 licenses/LC-Chinese-MIT.txt。
@@ -21,5 +32,5 @@ Game and mod strings are used as matching keys. Rights to third-party game conte
 
 AI 辅助开发声明 / AI disclosure — ALAN_TEAM 使用 AI 辅助编写代码、文档、图标与离线测试。
 
-Corresponding source for 0.1.5 (free download via Code → Download ZIP)
-https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.1.7
+Corresponding source for 0.2.0 (free download via Code → Download ZIP)
+https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.0

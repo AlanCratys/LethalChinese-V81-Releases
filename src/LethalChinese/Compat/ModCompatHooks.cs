@@ -9,6 +9,7 @@ using LethalChinese.Fonts;
 using LethalChinese.Localization;
 using LethalChinese.Patches;
 using LethalChinese.Textures;
+using LethalChinese.UI;
 using TMPro;
 using UnityEngine;
 
@@ -29,6 +30,9 @@ internal static class ModCompatHooks
     private static bool _inputUtilsLookedUp;
     private static FieldInfo? _inputUtilsLocaleEntriesField;
     private static IDictionary<string, string>? _installedInputUtilsLocale;
+    private static bool _brutalUiFieldsChecked;
+    private static FieldInfo? _brutalPanelTextField;
+    private static FieldInfo? _brutalLetterField;
 
     private static readonly Regex ShotgunAmmoRegex = new(
         @"^Fire\s*\(([^)]+)\)\s*\((ON|OFF)\)\s*:\s*(.+)$",
@@ -197,6 +201,22 @@ internal static class ModCompatHooks
         if (TryPatch(harmony, "Scoops.service.TextureService", "ResizeAllTextures",
                 postfix: nameof(LethalSpongeResizeTexturesPostfix)))
             count++;
+
+        // 8. BrutalCompanyMinus / BrutalCompanyMinusExtraReborn — EventGUI CJK font fallback & keycap protection
+        if (TryPatch(harmony, "BrutalCompanyMinus.UI", "Start",
+                postfix: nameof(BrutalCompanyUiStartPostfix)))
+        {
+            count++;
+            // Defensive fallback in case BrutalCompanyMinus.UI already ran Start() before Terminal.Start()
+            try
+            {
+                var uiType = LethalChineseConfig.FindType("BrutalCompanyMinus.UI");
+                var existing = uiType?.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null);
+                if (existing != null)
+                    BrutalCompanyUiStartPostfix(existing);
+            }
+            catch { }
+        }
 
         if (count > 0)
             Plugin.Log.LogInfo($"[ModCompat] Installed {count} in-game 3rd-party mod hook(s).");
@@ -460,32 +480,11 @@ internal static class ModCompatHooks
         if (Plugin.IsShuttingDown || string.IsNullOrEmpty(__0))
             return;
 
-        string text = __0
-            .Replace("<b>*This config entry was automatically generated and may require a restart*</b>",
-                "<b>此项由配置自动生成，修改后可能需要重启游戏。</b>")
-            .Replace("<b>*REQUIRES RESTART*</b>", "<b>修改后需重启游戏。</b>");
+        Action<string>? observer = LethalChineseConfig.CollectMissing.Value
+            ? line => MissingText.Observe("LethalConfig", line, LocalizationEngine.Translate(line), explicitSource: "mod:LethalConfig")
+            : null;
 
-        const string marker = "\n\nDefault: ";
-        int idx = text.LastIndexOf(marker, StringComparison.Ordinal);
-        if (idx >= 0)
-        {
-            if (LethalChineseConfig.CollectMissing.Value)
-            {
-                foreach (string line in text.Substring(0, idx).Split('\n'))
-                    MissingText.Observe("LethalConfig", line, LocalizationEngine.Translate(line), explicitSource: "mod:LethalConfig");
-            }
-            string val = text.Substring(idx + marker.Length)
-                .Replace("\nMin: ", "\n最小值：")
-                .Replace("\nMax: ", "\n最大值：");
-            val = val switch { "True" => "开启", "False" => "关闭", _ => val };
-            text = LocalizationEngine.Translate(text.Substring(0, idx)) + "\n\n默认值：" + val;
-        }
-        else
-        {
-            text = LocalizationEngine.Translate(text);
-        }
-
-        __0 = ChineseVariantConverter.ApplyVariant(text);
+        __0 = LethalConfigTextFormatter.FormatConfigInfo(__0, observer);
     }
 
     private static void LethalConfigTooltipPrefix(ref string __0)
@@ -729,6 +728,38 @@ internal static class ModCompatHooks
             return;
 
         TextureEngine.ReapplyKnownMaterials();
+    }
+
+    private static void BrutalCompanyUiStartPostfix(object? __instance)
+    {
+        if (Plugin.IsShuttingDown || __instance == null)
+            return;
+
+        try
+        {
+            if (!_brutalUiFieldsChecked)
+            {
+                _brutalUiFieldsChecked = true;
+                var t = __instance.GetType();
+                _brutalPanelTextField = t.GetField("panelText", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                _brutalLetterField = t.GetField("letter", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            }
+
+            if (_brutalLetterField?.GetValue(__instance) is TMP_Text letterTmp && letterTmp != null)
+                UiProtectionRegistry.MarkPhysicalKey(letterTmp);
+
+            if (_brutalPanelTextField?.GetValue(__instance) is TMP_Text panelTmp && panelTmp != null)
+            {
+                FontEngine.EnsureFontAssetHasChineseFallback(panelTmp.font);
+                string cur = panelTmp.text;
+                if (!string.IsNullOrEmpty(cur) && BrutalCompanyTranslator.TryTranslateBrutalBlock(cur, out var tr) &&
+                    !string.Equals(tr, cur, StringComparison.Ordinal))
+                {
+                    panelTmp.text = tr;
+                }
+            }
+        }
+        catch { }
     }
 
     private static void TranslateTmpComponent(TMP_Text? tmp)

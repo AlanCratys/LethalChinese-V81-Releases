@@ -30,7 +30,7 @@ for file,expected in textures.items():
 font_name='WenKaiV81-Regular.ttf'
 font_path='assets/fonts/'+font_name
 runtime_font='BepInEx/plugins/LethalChinese/'+font_path
-expected_font='b00f60596b2adb41fe28304000e209e5a270efbf8276c42e0fc1b7932c3d3bd0'
+expected_font='db34aa1743c7c1ca8817308a84ea35490bad6a503da6187dfcd0471b94fd8815'
 font=root/font_path
 if not font.is_file():
     font=root.parent/runtime_font
@@ -82,11 +82,14 @@ with zipfile.ZipFile(z) as f:
     expected={'manifest.json','README.md','CHANGELOG.md','icon.png','LICENSE','NOTICE.md',dll['target']}
     expected.update({'PROVENANCE.md',runtime_font,'licenses/LC-Chinese-MIT.txt','licenses/THIRD_PARTY_LICENSES.md','licenses/OFL-1.1.txt','licenses/LXGW-WenKai-v1.530-OFL.txt'})
     expected.update('BepInEx/plugins/LethalChinese/assets/textures/'+name for name in textures)
-    for locale in ('zh-CN','zh-TW'):
-        for name in ('control-actions.json','core.json','field-messages.cfg','field-ui.json','lore-terminal.json','mod-compat.cfg','mod-ui.json','terminal.json','ui-extra.json'):
-            rel=f'assets/locales/{locale}/{name}'
-            target='BepInEx/plugins/LethalChinese/'+rel
-            expected.add(target)
-            assert f.read(target)==(root/rel).read_bytes()
+    locale_files = [
+        *(f'assets/locales/zh-CN/{n}' for n in ('control-actions.json','core.json','field-messages.cfg','field-ui.json','lore-terminal.json','mod-compat.cfg','mod-ui.json','terminal.json','ui-extra.json')),
+        *(f'assets/locales/zh-CN/mods/{n}' for n in ('bcm.json','emergency-dice.json','lgu.json')),
+        *(f'assets/locales/zh-TW/{n}' for n in ('control-actions.json','overrides.json','regex-overrides.cfg')),
+    ]
+    for rel in locale_files:
+        target='BepInEx/plugins/LethalChinese/'+rel
+        expected.add(target)
+        assert f.read(target)==(root/rel).read_bytes()
     if set(names)!=expected: raise ValueError(set(names)^expected)
     print('PASS',z,len(names))

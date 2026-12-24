@@ -28,6 +28,7 @@ internal static class CorePatches
     private const byte FlagPlanetDisplay = UiProtectionRegistry.FlagPlanetDisplay;
     private const byte FlagControlTip = UiProtectionRegistry.FlagControlTip;
     private const int MaxGlobalTmpSetterLength = 2048;
+    private const int MaxBrutalPanelLength = 4096;
     private static int _lastHoverTipId;
     private static string? _lastHoverTipText;
     private static readonly FieldInfo? TerminalModifyingTextField =
@@ -165,6 +166,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown)
             return;
 
+        ModCompatRegistry.RefreshInstalledModsIfChanged();
         UiProtectionRegistry.Clear();
         ScannerTextsByElementId.Clear();
         ScannerLastTextById.Clear();
@@ -284,8 +286,23 @@ internal static class CorePatches
 
         if (!alwaysSkip && IsEmoteLabel(text.transform))
             flags |= UiProtectionRegistry.FlagEmoteWheel;
+        if (!alwaysSkip && ModLocaleRegistry.IsEmergencyDiceActive && IsEmergencyDiceUi(text.transform))
+            flags |= UiProtectionRegistry.FlagEmergencyDiceUi;
         UiProtectionRegistry.SetCachedFlags(text, flags);
         return flags;
+    }
+
+    private static bool IsEmergencyDiceUi(Transform element)
+    {
+        for (var p = element; p != null; p = p.parent)
+        {
+            string n = p.name;
+            if (n.StartsWith("DebugMenu", StringComparison.OrdinalIgnoreCase) ||
+                n.StartsWith("NewSelectMenu", StringComparison.OrdinalIgnoreCase) ||
+                n.StartsWith("Choose Effect", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static bool IsEmoteLabel(Transform element)
@@ -312,8 +329,18 @@ internal static class CorePatches
     private static bool ShouldSkipTmpText(TMP_Text text, string? value, out byte classFlags)
     {
         classFlags = 0;
-        if (string.IsNullOrEmpty(value) || value!.Length > MaxGlobalTmpSetterLength || !LocalizationEngine.ContainsAsciiLetter(value))
+        if (string.IsNullOrEmpty(value) || !LocalizationEngine.ContainsAsciiLetter(value))
             return true;
+
+        int maxLen = MaxGlobalTmpSetterLength;
+        if (value!.Length > maxLen)
+        {
+            // Allow BrutalCompanyMinus / BrutalCompanyMinusExtraReborn <br>-delimited EventGUI panels (FixedString4096Bytes).
+            bool isBrutalPanel = string.Equals(text.name, "EventText", StringComparison.Ordinal) ||
+                                 BrutalCompanyTranslator.LooksLikeBrutalPanel(value);
+            if (!isBrutalPanel || value.Length > MaxBrutalPanelLength)
+                return true;
+        }
 
         // Protect single-letter grades (A/B/C/D/S/F)
         if (value.Trim().Length == 1)
@@ -395,8 +422,7 @@ internal static class CorePatches
         _inTranslation = true;
         try
         {
-            string translated = (flags & UiProtectionRegistry.FlagEmoteWheel) != 0
-                ? EmoteLabels.Translate(current) : LocalizationEngine.Translate(current);
+            string translated = TranslateTmpByFlags(current, flags);
             ObserveLabel(__instance, flags, current, translated, inspectStack: false);
             if (!string.Equals(translated, current, StringComparison.Ordinal))
                 __instance.text = translated;
@@ -405,6 +431,28 @@ internal static class CorePatches
         {
             _inTranslation = false;
         }
+    }
+
+    private static string TranslateTmpByFlags(string raw, byte flags)
+    {
+        if ((flags & FlagPlanetDisplay) != 0)
+            return DynamicTranslator.TranslatePlanetInfo(raw);
+        if ((flags & FlagControlTip) != 0)
+            return DynamicTranslator.TranslateControlTip(raw);
+        if ((flags & UiProtectionRegistry.FlagEmoteWheel) != 0)
+            return EmoteLabels.Translate(raw);
+        if ((flags & UiProtectionRegistry.FlagEmergencyDiceUi) != 0 &&
+            ModLocaleRegistry.IsEmergencyDiceActive &&
+            EmergencyDiceTranslator.TryTranslateTip(raw, out var edUi))
+            return edUi;
+
+        string tr = LocalizationEngine.Translate(raw);
+        if ((flags & FlagLethalConfig) != 0 &&
+            string.Equals(tr, raw, StringComparison.Ordinal) &&
+            ModLocaleRegistry.IsEmergencyDiceActive &&
+            EmergencyDiceTranslator.TryTranslateConfigLabel(raw, out var edCfg))
+            return edCfg;
+        return tr;
     }
 
     private static void TmpTextSetPrefix(TMP_Text __instance, ref string value)
@@ -421,14 +469,7 @@ internal static class CorePatches
         _inTranslation = true;
         try
         {
-            if ((classFlags & FlagPlanetDisplay) != 0)
-                value = DynamicTranslator.TranslatePlanetInfo(value);
-            else if ((classFlags & FlagControlTip) != 0)
-                value = DynamicTranslator.TranslateControlTip(value);
-            else if ((classFlags & UiProtectionRegistry.FlagEmoteWheel) != 0)
-                value = EmoteLabels.Translate(value);
-            else
-                value = LocalizationEngine.Translate(value);
+            value = TranslateTmpByFlags(value, classFlags);
             ObserveLabel(__instance, classFlags, original, value, inspectStack: true);
         }
         finally
@@ -451,14 +492,7 @@ internal static class CorePatches
         _inTranslation = true;
         try
         {
-            if ((classFlags & FlagPlanetDisplay) != 0)
-                sourceText = DynamicTranslator.TranslatePlanetInfo(sourceText);
-            else if ((classFlags & FlagControlTip) != 0)
-                sourceText = DynamicTranslator.TranslateControlTip(sourceText);
-            else if ((classFlags & UiProtectionRegistry.FlagEmoteWheel) != 0)
-                sourceText = EmoteLabels.Translate(sourceText);
-            else
-                sourceText = LocalizationEngine.Translate(sourceText);
+            sourceText = TranslateTmpByFlags(sourceText, classFlags);
             ObserveLabel(__instance, classFlags, original, sourceText, inspectStack: true);
         }
         finally
@@ -628,16 +662,21 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown)
             return;
 
+        bool edActive = ModLocaleRegistry.IsEmergencyDiceActive;
         if (!string.IsNullOrEmpty(headerText))
         {
             string origHeader = headerText;
-            headerText = LocalizationEngine.Translate(headerText);
+            headerText = edActive && EmergencyDiceTranslator.TryTranslateTip(headerText, out var edH)
+                ? edH
+                : LocalizationEngine.Translate(headerText);
             MissingText.Observe("Tip", origHeader, headerText, inspectStack: true);
         }
         if (!string.IsNullOrEmpty(bodyText))
         {
             string origBody = bodyText;
-            bodyText = LocalizationEngine.Translate(bodyText);
+            bodyText = edActive && EmergencyDiceTranslator.TryTranslateTip(bodyText, out var edB)
+                ? edB
+                : LocalizationEngine.Translate(bodyText);
             MissingText.Observe("Tip", origBody, bodyText, inspectStack: true);
         }
     }
@@ -911,8 +950,11 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown)
             return;
 
+        ModCompatRegistry.RefreshInstalledModsIfChanged();
         TerminalFormatterCompat.EnsureInstalled(Plugin.HarmonyInstance);
+        InteractiveTerminalCompat.EnsureInstalled(Plugin.HarmonyInstance);
         ModCompatHooks.InstallInGameHooks(Plugin.HarmonyInstance);
+        ModCompatRegistry.InstallInGameModules(Plugin.HarmonyInstance);
     }
 
     private static void TerminalTextPostProcessPrefix(ref string modifiedDisplayText)

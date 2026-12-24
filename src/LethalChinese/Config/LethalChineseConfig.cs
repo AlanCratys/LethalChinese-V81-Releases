@@ -31,6 +31,7 @@ internal static class LethalChineseConfig
     public static ConfigEntry<bool> ProtectManager { get; private set; } = null!;
     public static ConfigEntry<bool> EnableModCompat { get; private set; } = null!;
     public static ConfigEntry<bool> EnableLethalConfigTranslation { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableCustomLocales { get; private set; } = null!;
     public static ConfigEntry<bool> EnableEastAsianAndEmojiFallback { get; private set; } = null!;
     public static ConfigEntry<bool> EnablePlayerNameCompat { get; private set; } = null!;
     public static ConfigEntry<bool> EnableHudLayoutAdjust { get; private set; } = null!;
@@ -93,6 +94,12 @@ internal static class LethalChineseConfig
             "EnableLethalConfigTranslation",
             true,
             "（仅客户端，实时生效，默认 true）开启后自动翻译 LethalConfig 模组配置界面中的常见英文条目（无需安装 GameTranslator）；关闭后保留英文原样。");
+
+        EnableCustomLocales = config.Bind(
+            "03 第三方模组兼容 / ModCompat",
+            "EnableCustomLocales",
+            true,
+            "（仅客户端，默认 true）开启后自动加载 BepInEx/config/LethalChinese/custom/ 目录下的玩家/整合包自定义 JSON/CFG 汉化补丁（繁体专用覆盖可放 custom/zh-TW/），支持在配置面板内一键热重载。");
 
         EnableEastAsianAndEmojiFallback = config.Bind(
             "04 字体与名称兼容 / Fonts & Names",
@@ -185,6 +192,21 @@ internal static class LethalChineseConfig
             TryAddBoolCheckbox(addConfigItem, ProtectManager, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, EnableModCompat, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, EnableLethalConfigTranslation, requiresRestart: false);
+            TryAddBoolCheckbox(addConfigItem, EnableCustomLocales, requiresRestart: false);
+            TryAddGenericButton(addConfigItem,
+                "03 第三方模组兼容 / ModCompat",
+                "Reload Custom Locales",
+                "立即重载外置自定义词库并刷新当前界面文本（目录：BepInEx/config/LethalChinese/custom/）。",
+                "重载词库",
+                () =>
+                {
+                    string? dir = EnableCustomLocales.Value
+                        ? Path.Combine(BepInEx.Paths.ConfigPath, "LethalChinese", "custom")
+                        : null;
+                    Localization.LocalizationEngine.SetCustomLocalesDir(dir);
+                    int loaded = Localization.LocalizationEngine.ReloadWithCustomAndRefresh();
+                    Plugin.Log.LogInfo($"[Locale] Hot-reloaded locales via LethalConfig button (custom entries={loaded}).");
+                });
             TryAddBoolCheckbox(addConfigItem, EnableEastAsianAndEmojiFallback, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnablePlayerNameCompat, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnableHudLayoutAdjust, requiresRestart: false);
@@ -243,6 +265,29 @@ internal static class LethalChineseConfig
 
         var item = ctor.Invoke(new object[] { entry, requiresRestart });
         addConfigItem.Invoke(null, new[] { item });
+    }
+
+    private static void TryAddGenericButton(
+        MethodInfo addConfigItem,
+        string section,
+        string name,
+        string description,
+        string buttonText,
+        Action onClick)
+    {
+        try
+        {
+            var itemType = FindType("LethalConfig.ConfigItems.GenericButtonConfigItem");
+            if (itemType == null) return;
+            var handlerType = itemType.GetNestedType("GenericButtonHandler", BindingFlags.Public | BindingFlags.NonPublic);
+            if (handlerType == null) return;
+            var del = Delegate.CreateDelegate(handlerType, onClick.Target, onClick.Method);
+            var ctor = itemType.GetConstructor(new[] { typeof(string), typeof(string), typeof(string), typeof(string), handlerType });
+            if (ctor == null) return;
+            var item = ctor.Invoke(new object[] { section, name, description, buttonText, del });
+            addConfigItem.Invoke(null, new object[] { item });
+        }
+        catch { }
     }
 
     internal static Type? FindType(string fullName)

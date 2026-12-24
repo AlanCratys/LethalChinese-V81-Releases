@@ -58,25 +58,37 @@ def cfg_keys(text):
             yield pair[0].replace(r"\=", "=").replace(r"\n", "\n").replace(r"\r", "\r")
 
 
-def inventory(folder):
+def inventory(folder, include_mods=False):
     files = {}
     exact = set()
-    for path in sorted(folder.iterdir()):
-        if path.suffix not in (".json", ".cfg"):
+    actions = set()
+    cfg_patterns = set()
+    paths = sorted(folder.iterdir())
+    if include_mods and (folder / "mods").is_dir():
+        paths.extend(sorted((folder / "mods").iterdir()))
+    for path in paths:
+        if not path.is_file() or path.suffix not in (".json", ".cfg"):
             continue
+        rel_name = str(path.relative_to(folder)).replace("\\", "/")
         text = path.read_text(encoding="utf-8-sig")
         if path.suffix == ".json":
             keys = json.loads(text, object_pairs_hook=unique_pairs)
-            files[path.name] = set(keys)
-            if path.name != "control-actions.json":
+            files[rel_name] = set(keys)
+            if path.name == "control-actions.json":
+                actions.update(keys)
+            else:
                 exact.update(keys)
         else:
             keys = list(cfg_keys(text))
-            files[path.name] = keys
-            exact.update(k for k in keys if not k.startswith(("r:", "sr:")))
-    if not exact:
+            files[rel_name] = keys
+            for k in keys:
+                if k.startswith(("r:", "sr:")):
+                    cfg_patterns.add(k)
+                else:
+                    exact.add(k)
+    if not exact and not actions and not cfg_patterns:
         raise ValueError(f"No entries in {folder}")
-    return files, {normalize(k) for k in exact}
+    return files, {normalize(k) for k in exact}, {normalize(k) for k in actions}, cfg_patterns
 
 
 def reference(path, quiet=False):
@@ -130,12 +142,18 @@ def main():
             parser.error("Local CHN not found. Specify --reference DIR_OR_ZIP")
         print(json.dumps(sorted(reference(args.reference, quiet=True)), ensure_ascii=True))
         return
-    cn, keys = inventory(LOCALES / "zh-CN")
-    tw, _ = inventory(LOCALES / "zh-TW")
-    if cn != tw:
-        raise SystemExit(f"Different locale keys or CFG order: "
-                         f"{[k for k in cn.keys() | tw.keys() if cn.get(k) != tw.get(k)]}")
-    print(f"Matched locale files: {len(cn)}, normalized exact keys: {len(keys)}")
+    cn, keys, cn_actions, cn_patterns = inventory(LOCALES / "zh-CN", include_mods=True)
+    tw, tw_keys, tw_actions, tw_patterns = inventory(LOCALES / "zh-TW", include_mods=False)
+    # 0.2.0 single-master + zh-TW delta overlay model: every zh-TW override key must exist in zh-CN master/mods.
+    orphan_exact = tw_keys - keys
+    orphan_actions = tw_actions - cn_actions
+    orphan_patterns = tw_patterns - cn_patterns
+    if orphan_exact or orphan_actions or orphan_patterns:
+        raise SystemExit(
+            f"Orphan zh-TW delta keys not present in zh-CN: "
+            f"exact={len(orphan_exact)}, actions={len(orphan_actions)}, patterns={len(orphan_patterns)}")
+    print(f"Master zh-CN files: {len(cn)}, normalized exact keys: {len(keys)}, actions: {len(cn_actions)}, regex: {len(cn_patterns)} | "
+          f"zh-TW delta files: {len(tw)} (exact={len(tw_keys)}, actions={len(tw_actions)}, regex={len(tw_patterns)}, orphans=0)")
     if args.reference:
         print(f"Reference: {args.reference}")
         sources = reference(args.reference)
