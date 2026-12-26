@@ -1,3 +1,10 @@
+## 0.2.1 · 2026-12-26
+
+- **51 份新增中文贴图与局部贴片清室独立烘焙（覆盖 35 处原版 V81 贴图，总计 86 份贴图文件 / 70 处游戏贴图，见 `texture-hashes.json`）**：全部基于 Lethal Company V81 游戏原版英文贴图布局独立重绘与程序化做旧烘焙，零复用任何第三方汉化模组贴图；排印字体采用开源 SIL OFL 1.1 字体（Noto Sans SC / Noto Serif SC / WenKai V81）与系统基础字形，仅产出光栅贴图文件、不分发上述额外字库：
+  - **第一梯队（18 份文件 / 16 处贴图）**：`CruiserManualPage1..4.jpg`（公司巡航车 4 页维修手册）、`Cruiser{Intact,Destroyed}{Doors,Caution}Patch.png`（4K 完好/烧毁车身动态合成局部贴片）、`AlertTextLocalized.png`（HUD 警报横幅）、`RedUIPanelGlitchOxygen1..6Localized.png` / `RefugeTextLocalized.png` / `WakeTextLocalized.png` / `OctoberCalendarLocalized.jpg`（V81 `ColdOpen1/2` 过场动画与字卡）；
+  - **第二梯队（33 份文件 / 19 处贴图）**：`CompassUILocalized.png`（2× 高清 HUD 罗盘 `北/东/南/西`）、6 张直接替换贴图（`WarningStickersLocalized.png`、`ContainerStickersLocalized.png`、`ModelNumberLocalized.png`、`BirthdaySpritesLocalized.png`、`BatteryLocalized.jpg`、`StorageBox1Localized.jpg`），以及 26 份紧凑羽化 RGBA 局部贴片动态合成至 12 张 1K/2K 原版漫反射图集（`CoffeeMugTex`、`CoffeeMugTex 2`、`PillBottleTextureB`、`ElevatorControlPanelTex` 含镜像 UV 对齐、`BalloonsTex`、`HairdryerTex`、`DrillPumpTex`、`GiantDrillTex`、`StunGrenadeTex`、`TelevisionTex`、`MicrowaveTexLG`、`MiscBathroomTex`）。
+- **本机模组与常用模组配置说明清室补全**：新增按需模块 `assets/locales/zh-CN/mods/lethal-config.json`（仅在安装 `LethalConfig` 且开启配置汉化时加载），收录 111 份社区模组 `.cfg` 配置文件中的 1,490 条英文说明与通用分组译文（覆盖单行与全部多行长说明）；同步在 `mod-ui.json` 补齐 `ALAN_TEAM` 系列模组配置与提示，在 `mods/emergency-dice.json` 补齐 `Emergency Dice Updated` 全部剩余配置描述（757 条）。全部英文键均直接源自各模组原始配置描述，排除任何其他汉化模组配置，译文由 ALAN_TEAM 在 AI 辅助下独立编写。
+
 ## 0.2.0 · 2026-12-24
 
 - **词库架构与清室模组词库**：词库重构为 `assets/locales/zh-CN/` 单主源 + 按需模块包（`zh-CN/mods/{lgu,bcm,emergency-dice}.json`）+ `assets/locales/zh-TW/` 无损差量覆盖（`overrides.json` / `control-actions.json` / `regex-overrides.cfg`）。`lgu.json`（902 条）、`bcm.json`（924 条）、`emergency-dice.json`（744 条）及 `control-actions.json`（140 条）的新增英文原文均直接提取自 `malco-Lategame_Upgrades` 3.14.3、`WhiteSpike-Interactive_Terminal_API` 1.3.3、`DrinkableWater-Brutal_Company_Minus` 0.13.22、`SoftDiamond-BrutalCompanyMinusExtraReborn` 2.3.0、`Theronguard-Emergency_Dice` 1.1.26 与 `slayer6409-Emergency_Dice_Updated` 1.14.2 官方 Thunderstore 发行包；全部译文与纯反射兼容代码均由 ALAN_TEAM 在 AI 辅助下清室独立编写，零复用第三方汉化模组，未打包任何上游源码、DLL 或资产。
@@ -12,7 +19,7 @@ LC Chinese Project（https://github.com/Auuueser/LC-Chinese-Project），Copyrig
 本发行版将以下沿用或改编范围一并归属于上游：中文贴图底稿、公司广播及电视提示等字幕和时序、内置界面及终端译文中的沿用部分、字幕播放与文本替换等相关程序实现。ALAN_TEAM 对贴图做旧与排版、字幕显示、简繁切换及 V81 兼容进行了调整。历史混合词库未直接打包，不能据此推断现存内容均为原创。这里按功能范围保留许可，不对每行代码或每条译文的来源作排他认定。
 字体为霞鹜文楷的精简重命名版本，按 SIL OFL 1.1 分发。licenses/THIRD_PARTY_LICENSES.md 为上游随附说明，并非本包实际安装清单。
 
-[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.0)
+[对应版本源码与构建文件](https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.1)
 
 # 资源来源与分发边界 · 2026-12-14
 

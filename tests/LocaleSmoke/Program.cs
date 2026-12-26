@@ -3,6 +3,24 @@ using System.Text.RegularExpressions;
 using LethalChinese.Config;
 using LethalChinese.Localization;
 
+static Dictionary<string, string> ReadLocaleDict(string filePath)
+{
+    var result = new Dictionary<string, string>(StringComparer.Ordinal);
+    using var doc = JsonDocument.Parse(File.ReadAllText(filePath));
+    foreach (var prop in doc.RootElement.EnumerateObject())
+    {
+        if (prop.Value.ValueKind == JsonValueKind.String)
+            result[prop.Name] = prop.Value.GetString()!;
+        else if (prop.Value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var inner in prop.Value.EnumerateObject())
+                if (inner.Value.ValueKind == JsonValueKind.String)
+                    result[inner.Name] = inner.Value.GetString()!;
+        }
+    }
+    return result;
+}
+
 string root = Path.GetFullPath(args.FirstOrDefault(a => !a.StartsWith("--")) ?? ".");
 string[] sources = args.Contains("--stdin")
     ? JsonSerializer.Deserialize<string[]>(Console.In.ReadToEnd().TrimStart('\uFEFF'))!
@@ -85,8 +103,7 @@ foreach (bool tw in new[] { false, true, false })
         || EmoteLabels.Translate("Favorites [10]") != "收藏 [10]"
         || EmoteLabels.Translate("Mine") != "我的")
         throw new Exception("Wheel label, favorite, counter or key changed");
-    var labels = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(
-        Path.Combine(root, "assets", "locales", "zh-CN", "mod-ui.json")))!;
+    var labels = ReadLocaleDict(Path.Combine(root, "assets", "locales", "zh-CN", "mod-ui.json"));
     Dictionary<string, string>? twOverrides = null;
     if (tw)
     {
@@ -122,8 +139,7 @@ foreach (bool tw in new[] { false, true, false })
     Expect("Your team's mission: Bug Mafia", tw ? "小隊獵殺目標：蟲幫" : "小队猎杀目标：虫帮");
     // Huntdown 1.6.5 uses the same mission name in the terminal and both chat announcements.
     const string missionPrefix = "Your team's mission: ";
-    var missions = JsonSerializer.Deserialize<Dictionary<string, string>>(
-        File.ReadAllText(Path.Combine(path, "mod-ui.json")))!.Keys
+    var missions = ReadLocaleDict(Path.Combine(path, "mod-ui.json")).Keys
         .Where(k => k.StartsWith(missionPrefix, StringComparison.Ordinal)).ToArray();
     if (missions.Length < 38) throw new Exception("Missing Huntdown missions");
     foreach (var key in missions)
@@ -537,6 +553,24 @@ foreach (bool tw in new[] { false, true, false })
             Expect(bare, bare);
     }
 
+    // --- 0.2.1 Local-Developed Mods & Emergency Dice Updated Supplement Tests ---
+    {
+        Expect("1. Quick Play", "1. 快速上手");
+        Expect("3. AntiCheatAndKick", tw ? "3. 反作弊與踢出" : "3. 反作弊与踢出");
+        Expect("Mode.QuickdrawEasterEgg", tw ? "模式·快槍手彩蛋" : "模式·快枪手彩蛋");
+        Expect("EnableProtocolFirewall", tw ? "啟用協議防火牆" : "启用协议防火墙");
+        Expect("GlobalGiftPercent", tw ? "全局地圖禮盒占比（%）" : "全局地图礼盒占比（%）");
+        Expect("VanillaCompatibleMode", tw ? "原版兼容模式（純主機端 AI）" : "原版兼容模式（纯主机端 AI）");
+        Expect("SizingScope", tw ? "隨機體型生效範圍" : "随机体型生效范围");
+        Expect("CollectMissing", tw ? "收集未漢化詞條" : "收集未汉化词条");
+        Expect("Reload Custom Locales", tw ? "重載自訂詞庫" : "重载自定义词库");
+        Expect("HideExtraSuitsForUnverifiedClients", tw ? "對未校驗客機隱藏額外衣架皮膚" : "对未校验客机隐藏额外衣架皮肤");
+        Expect("Verbose Voice Logging", tw ? "詳細語音同步日誌" : "详细语音同步日志");
+        Expect("TriggerChancePercent", tw ? "賞金合同觸發機率（%）" : "赏金合同触发概率（%）");
+        Expect("Unknown subcommand. Use /size help.", tw ? "未知子命令，請輸入 /size help 查看用法。" : "未知子命令，请输入 /size help 查看用法。");
+        Expect("Disables size based things", tw ? "禁用與體型縮放相關的效果" : "禁用与体型缩放相关的效果");
+    }
+
     if (sources.Length > 0)
     {
         var unchanged = sources.Where(k => LocalizationEngine.Translate(k) == k).ToArray();
@@ -604,7 +638,8 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         !fmtInfo.Contains("最大值：100"))
         throw new Exception("LethalConfigTextFormatter failed:\n" + fmtInfo);
 
-    // 5. On-demand modular pack gating (disabling LGU/BCM drops them cleanly with zero leak; re-enabling restores them)
+    // 5. On-demand modular pack gating (disabling LGU/BCM/LethalConfig drops them cleanly with zero leak; re-enabling restores them)
+    LethalChineseConfig.EnableModpackCompat.Value = true;
     ModLocaleRegistry.SetActivePacksForTesting(); // none active
     LocalizationEngine.Reload();
     int baseExact = LocalizationEngine.ExactCount;
@@ -612,10 +647,29 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         throw new Exception("Expected LGU pack unloaded when inactive");
     if (LocalizationEngine.Translate("BOMBARDMENT IN 15 SECONDS") != "BOMBARDMENT IN 15 SECONDS")
         throw new Exception("Expected BCM pack unloaded when inactive");
+    if (LocalizationEngine.Translate("The current maximum number of simultaneously audible sounds in the game. Game default: 40") !=
+        "The current maximum number of simultaneously audible sounds in the game. Game default: 40")
+        throw new Exception("Expected lethal-config pack unloaded when inactive");
+    ModLocaleRegistry.SetActivePacksForTesting(ModLocaleRegistry.PackLethalConfig);
+    LethalChineseConfig.EnableLethalConfigTranslation.Value = false;
+    LocalizationEngine.Reload();
+    if (LocalizationEngine.ExactCount != baseExact)
+        throw new Exception($"Expected lethal-config pack skipped when EnableLethalConfigTranslation=false ({LocalizationEngine.ExactCount} vs {baseExact})");
+    LethalChineseConfig.EnableLethalConfigTranslation.Value = true;
+    LocalizationEngine.Reload();
+    int lcOnlyExact = LocalizationEngine.ExactCount;
+    if (lcOnlyExact <= baseExact + 1500)
+        throw new Exception($"Expected lethal-config + pure-config scopes to add >1500 entries ({baseExact} -> {lcOnlyExact})");
+    Expect("The current maximum number of simultaneously audible sounds in the game. Game default: 40",
+        "游戏中同时可听见的最大音效数量。原版默认：40");
+    string lcPureCheck = LethalConfigTextFormatter.FormatConfigInfo(
+        "<b>MaxSounds</b>\n\nThe current maximum number of simultaneously audible sounds in the game. Game default: 40\n\nDefault: 40");
+    if (!lcPureCheck.Contains("游戏中同时可听见的最大音效数量。原版默认：40") || !lcPureCheck.Contains("默认值：40"))
+        throw new Exception("LethalConfig pack whole-block lookup failed:\n" + lcPureCheck);
     ModLocaleRegistry.EnableAllPacks();
     LocalizationEngine.Reload();
-    if (LocalizationEngine.ExactCount <= baseExact + 1000)
-        throw new Exception($"Expected modular packs to add >1000 entries ({baseExact} -> {LocalizationEngine.ExactCount})");
+    if (LocalizationEngine.ExactCount <= lcOnlyExact + 1000)
+        throw new Exception($"Expected all modular packs to add >1000 more entries ({lcOnlyExact} -> {LocalizationEngine.ExactCount})");
 
     // 6. External user custom locale hot-reload (CN + TW override)
     string tmpCustom = Path.Combine(Path.GetTempPath(), "lc_custom_smoke_" + Guid.NewGuid().ToString("N"));
@@ -640,5 +694,188 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         LocalizationEngine.Reload();
         if (Directory.Exists(tmpCustom)) Directory.Delete(tmpCustom, true);
     }
+
+    // 7. LITE_V81 compatibility regression suite (WeatherRegistry/WeatherTweaks/LethalElementsTheta,
+    //    LethalConfig generated templates, and LITE_V81 high-visibility mod UI strings)
+    {
+        // 7a. Modded, combined, progressing, uncertain & rich-text-colored weather expressions
+        string wColored = DynamicTranslator.TranslateWeatherExpression("<color=#FF0000>Eclipsed</color> + <color=#0088FF>Flooded</color>");
+        if (wColored != "<color=#FF0000>日食</color> + <color=#0088FF>洪水</color>")
+            throw new Exception("Colored combined weather failed: " + wColored);
+
+        string wProg = DynamicTranslator.TranslateWeatherExpression("Foggy > None");
+        if (wProg != "大雾 > 晴朗")
+            throw new Exception("Progressing weather failed: " + wProg);
+
+        string wMod = DynamicTranslator.TranslateWeatherExpression("Solar Flare + Toxic Smog ?");
+        if (wMod != "太阳耀斑 + 毒雾 ?")
+            throw new Exception("Modded weather failed: " + wMod);
+
+        string wPlanet = DynamicTranslator.TranslatePlanetInfo("ORBITING: 8-Titan\nWEATHER: <color=#00FF00>Blizzard</color> > <color=#FFFFFF>Clear</color>");
+        if (!wPlanet.Contains("天气：<color=#00FF00>暴风雪</color> > <color=#FFFFFF>晴朗</color>"))
+            throw new Exception("PlanetInfo colored modded weather failed: " + wPlanet);
+
+        // 7b. LethalConfig dynamic templates for LITE_V81 large generated configs
+        string tpl1 = LethalConfigTextFormatter.FormatConfigInfo("<b>Modded Weather: Solar Flare</b>\n\nSemicolon-separated list of weather-to-weather weights - if previous day was Eclipsed + Flooded, next day should have weights:\n\nDefault: None");
+        if (!tpl1.Contains("<b>模组天气：太阳耀斑</b>") || !tpl1.Contains("若前一天为「日食 + 洪水」"))
+            throw new Exception("WeatherRegistry template failed:\n" + tpl1);
+
+        string tpl2 = LethalConfigTextFormatter.FormatConfigInfo("<b>Material</b>\n\nChange color of material, ShipHull (Instance) as part of object HullMesh in Ship\n\nDefault: #FFFFFF");
+        if (!tpl2.Contains("修改对象 HullMesh（位于 Ship）材质 ShipHull (Instance) 的颜色。"))
+            throw new Exception("ShipColors template failed:\n" + tpl2);
+
+        string tpl3 = LethalConfigTextFormatter.FormatConfigInfo("<b>Crawler</b>\n\nChance for Crawler to go into or out of the facility. Set to -1 to use the value from the chosen preset.\n\nDefault: -1");
+        if (!tpl3.Contains("进出设施的概率"))
+            throw new Exception("Starlancer template failed:\n" + tpl3);
+
+        string tpl4 = LethalConfigTextFormatter.FormatConfigInfo("<b>Enable</b>\n\nEnable This To Utilise Any Of The Configuration Options For 'Titan'\n\nDefault: True");
+        if (!tpl4.Contains("全部自定义配置选项"))
+            throw new Exception("LLL template failed:\n" + tpl4);
+
+        string tpl5 = LethalConfigTextFormatter.FormatConfigInfo("<b>Ammo Tin</b>\n\nHow many Ammo Tin to unlock on new save.\n\nDefault: 0");
+        if (!tpl5.Contains("新存档开始时默认解锁"))
+            throw new Exception("UnlockOnStart template failed:\n" + tpl5);
+
+        // 7c. High-visibility LITE_V81 mod UI & Emergency Dice 1.14.2 config strings
+        Expect("Mod Settings", "模组设置");
+        Expect("Voted for ship to leave early.", "已投票提前起飞。");
+        Expect("Tell autopilot ship to leave early : Voting... <size=120%>50%</size>", "投票提前起飞：投票中…… <size=120%>50%</size>");
+        Expect("Swap Page: [1/4]", "翻页 : [1/4]");
+        Expect("[Reviving! 2.5/5s]", "[正在复活！2.5/5s]");
+        Expect("Not enough credits - Need: $100, Have: $50", "信用点不足——需要：$100，当前：$50");
+        Expect("Level: 5", "等级：5");
+        Expect("NOW ENTERING...", "正在进入……");
+        Expect("Adds a weather to the day", "为当天额外叠加一种天气。");
+        Expect("if true the furniture piece will not be movable", "开启后，该家具将被锁定无法移动。");
+    }
+
+    // 8. EnableModpackCompat=false (PURE baseline) vs partial LITE_V81 vs full modpack streaming-skip suite
+    {
+        // 8a. Pure vanilla (no LethalConfig, EnableModpackCompat=false)
+        LethalChineseConfig.EnableModpackCompat.Value = false;
+        ModLocaleRegistry.SetActivePacksForTesting();
+        LocalizationEngine.Reload();
+        int vanillaOnlyExact = LocalizationEngine.ExactCount;
+        int vanillaOnlyRegex = LocalizationEngine.RegexCount;
+        if (vanillaOnlyExact > 4200)
+            throw new Exception($"Pure vanilla exact count too high (redundant scopes leaked?): {vanillaOnlyExact}");
+        Expect("> Online", "> 在线");
+        Expect("Empty Bag: [E]", "清空腰包 : [E]");
+        Expect("CHARACTERS LEFT: <color=yellow>25</color>", "剩余字符：<color=yellow>25</color>");
+        if (EmoteLabels.Translate("SHY\n[5]") != "害羞\n[5]")
+            throw new Exception("PURE BetterEmotesV81 label regressed when EnableModpackCompat=false");
+        // Modpack entries & rules must stay completely unloaded
+        Expect("NOW ENTERING...", "NOW ENTERING...");
+        Expect("[Reviving! 2.5/5s]", "[Reviving! 2.5/5s]");
+        Expect("LGU/Beekeeper", "LGU/Beekeeper");
+        Expect("BOMBARDMENT IN 15 SECONDS", "BOMBARDMENT IN 15 SECONDS");
+        Expect("Your team's mission: Bug Mafia", "Your team's mission: Bug Mafia");
+        Expect("FOOTBALL WANTS TO PLAY", "FOOTBALL WANTS TO PLAY");
+        Expect("if true the furniture piece will not be movable", "if true the furniture piece will not be movable");
+        if (EmoteLabels.Translate("<color=#FF2222>Gangnam style</color> *") != "<color=#FF2222>Gangnam style</color> *")
+            throw new Exception("TooManyEmotes label leaked when EnableModpackCompat=false");
+        if (DynamicTranslator.TranslateWeatherExpression("Solar Flare") != "Solar Flare")
+            throw new Exception("Modded weather leaked when EnableModpackCompat=false");
+        if (DynamicTranslator.TranslateWeatherExpression("Stormy") != "雷暴")
+            throw new Exception("Vanilla weather regressed when EnableModpackCompat=false");
+        string pureTplSkip = LethalConfigTextFormatter.FormatConfigInfo("<b>Material</b>\n\nChange color of material, ShipHull (Instance) as part of object HullMesh in Ship\n\nDefault: #FFFFFF");
+        if (pureTplSkip.Contains("修改对象"))
+            throw new Exception("Modpack config template leaked when EnableModpackCompat=false");
+        string pureMattyOk = LethalConfigTextFormatter.FormatConfigInfo("<b>Rot</b>\n\nComma separated Vector3 rotation\nvanilla default = '0,0,0'\n\nDefault: 0,0,0");
+        if (!pureMattyOk.Contains("三维旋转角度"))
+            throw new Exception("PURE MattyFixes template regressed when EnableModpackCompat=false");
+
+        // 8b. PURE profile simulation (LethalConfig + InteractiveTerminalAPI present, EnableModpackCompat=false)
+        ModLocaleRegistry.ConfigureFromLoadedPlugins(
+            new[] { "ainavt.lc.lethalconfig", "WhiteSpike.InteractiveTerminalAPI", "ShaosilGaming.GeneralImprovements" },
+            new[] { "LethalConfig", "InteractiveTerminalAPI", "GeneralImprovements" });
+        LocalizationEngine.Reload();
+        int pureProfileExact = LocalizationEngine.ExactCount;
+        if (pureProfileExact <= vanillaOnlyExact + 2500 || pureProfileExact > 8000)
+            throw new Exception($"Unexpected PURE profile exact count: {pureProfileExact} (vanilla={vanillaOnlyExact})");
+        if (ModLocaleRegistry.IsLguActive)
+            throw new Exception("InteractiveTerminalAPI alone must NOT activate PackLgu in PURE");
+        Expect("The current maximum number of simultaneously audible sounds in the game. Game default: 40",
+            "游戏中同时可听见的最大音效数量。原版默认：40");
+        string pureCullCheck = LethalConfigTextFormatter.FormatConfigInfo(
+            "<b>Culling type</b>\n\nThe culling type to use.\nOptions:\n\"PortalOcclusionCulling\": Hides all the rooms that aren't visible to the camera (Recommended)\n\"DepthCulling\": Hides rooms that aren't adjacent to the player's current room\n\nDefault: PortalOcclusionCulling");
+        if (pureCullCheck.Contains("The culling type to use"))
+            throw new Exception("PURE CullFactory multi-line block failed when EnableModpackCompat=false");
+        Expect("LGU/Beekeeper", "LGU/Beekeeper");
+        Expect("if true the furniture piece will not be movable", "if true the furniture piece will not be movable");
+
+        // 8c. Traditional Chinese + EnableModpackCompat=false must NOT leak unloaded keys via zh-TW/overrides.json
+        int pureUniqueKeys = pureProfileExact - LocalizationEngine.CaseOverrideCount;
+        LethalChineseConfig.IsTraditional = true;
+        LocalizationEngine.Reload();
+        int pureTwUniqueKeys = LocalizationEngine.ExactCount - LocalizationEngine.CaseOverrideCount;
+        if (pureTwUniqueKeys != pureUniqueKeys)
+            throw new Exception($"zh-TW delta leaked unloaded keys into PURE baseline ({pureTwUniqueKeys} vs {pureUniqueKeys})");
+        Expect("NOW ENTERING...", "NOW ENTERING...");
+        Expect("LGU/Beekeeper", "LGU/Beekeeper");
+        Expect("Your team's mission: Bug Mafia", "Your team's mission: Bug Mafia");
+        LethalChineseConfig.IsTraditional = false;
+
+        // 8d. LITE_V81 profile simulation (EnableModpackCompat=true, partial mod set: no LGU/BCM/Huntdown/Assignments)
+        LethalChineseConfig.EnableModpackCompat.Value = true;
+        ModLocaleRegistry.ConfigureFromLoadedPlugins(
+            new[] { "ainavt.lc.lethalconfig", "FlipMods.TooManyEmotes", "zealsprince.Locker", "Kittenji.Football", "EmergencyDiceUpdated", "mrov.WeatherRegistry" },
+            new[] { "LethalConfig", "TooManyEmotes", "Locker", "FootballEntity", "MysteryDice", "WeatherRegistry" });
+        LocalizationEngine.Reload();
+        int liteExact = LocalizationEngine.ExactCount;
+        int liteRegex = LocalizationEngine.RegexCount;
+        if (liteExact <= pureProfileExact + 1500 || liteRegex <= vanillaOnlyRegex + 15)
+            throw new Exception($"Expected LITE_V81 scopes to activate cleanly (exact {pureProfileExact}->{liteExact}, regex {vanillaOnlyRegex}->{liteRegex})");
+        Expect("NOW ENTERING...", "正在进入……");
+        Expect("[Reviving! 2.5/5s]", "[正在复活！2.5/5s]");
+        Expect("FOOTBALL WANTS TO PLAY", "足球想和你玩游戏");
+        Expect("Adds a weather to the day", "为当天额外叠加一种天气。");
+        Expect("if true the furniture piece will not be movable", "开启后，该家具将被锁定无法移动。");
+        if (EmoteLabels.Translate("<color=#FF2222>Gangnam style</color> *") != "<color=#FF2222>江南风格</color> *")
+            throw new Exception("TooManyEmotes failed to activate in LITE_V81 simulation");
+        if (DynamicTranslator.TranslateWeatherExpression("Solar Flare") != "太阳耀斑")
+            throw new Exception("Modded weather failed to activate in LITE_V81 simulation");
+        // Uninstalled mod scopes MUST stay skipped even when EnableModpackCompat=true!
+        Expect("LGU/Beekeeper", "LGU/Beekeeper");
+        Expect("BOMBARDMENT IN 15 SECONDS", "BOMBARDMENT IN 15 SECONDS");
+        Expect("Your team's mission: Bug Mafia", "Your team's mission: Bug Mafia");
+        Expect("ASSIGNMENT:REPAIR VALVE", "ASSIGNMENT:REPAIR VALVE");
+
+        // 8e. Traditional Chinese multiline sr: regexes & custom .cfg conversion must convert to Traditional cleanly
+        LethalChineseConfig.IsTraditional = true;
+        LocalizationEngine.Reload();
+        Expect("PROFIT QUOTA:\n$130 / $500", "利潤配額：\n$130 / $500");
+        Expect("DANGER LEVEL:\nHAZARDOUS", "危險等級：\n較高");
+        Expect("Welcome to\nExperimentation", "歡迎來到\nExperimentation");
+        string tmpCfgCustom = Path.Combine(Path.GetTempPath(), "lc_custom_cfg_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tmpCfgCustom);
+            File.WriteAllText(Path.Combine(tmpCfgCustom, "demo.cfg"), "Custom Cfg Key=飞船菜单\nr:^Demo (\\d+)$=测试 $1\n");
+            LocalizationEngine.SetCustomLocalesDir(tmpCfgCustom);
+            LocalizationEngine.Reload();
+            Expect("Custom Cfg Key", "飛船選單");
+            Expect("Demo 42", "測試 42");
+        }
+        finally
+        {
+            LocalizationEngine.SetCustomLocalesDir(null);
+            if (Directory.Exists(tmpCfgCustom)) Directory.Delete(tmpCfgCustom, true);
+        }
+        LethalChineseConfig.IsTraditional = false;
+
+        // 8f. ReservedItemSlotCore Hold/Toggle prompts must work in modpack even without TooManyEmotes
+        ModLocaleRegistry.ConfigureFromLoadedPlugins(
+            new[] { "ainavt.lc.lethalconfig", "FlipMods.ReservedItemSlotCore" },
+            new[] { "LethalConfig", "ReservedItemSlotCore" });
+        LocalizationEngine.Reload();
+        Expect("Hold: [L-Alt]", "按住 : [L-Alt]");
+        Expect("Toggle: [R-Alt]", "开关 : [R-Alt]");
+
+        // Restore full test state
+        LethalChineseConfig.EnableModpackCompat.Value = true;
+        ModLocaleRegistry.EnableAllPacks();
+        LocalizationEngine.Reload();
+    }
 }
-Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN + 0.2.0 architecture suite");
+Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN + 0.2.0 architecture + LITE_V81 + EnableModpackCompat scoped skip suite");

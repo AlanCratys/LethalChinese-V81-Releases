@@ -17,11 +17,11 @@ internal static class LategameUpgradesTranslator
     // Upgrade level line header: "LVL 1 - $200:" / "LVL 2 - $300/6 PC - ..."
     private static readonly Regex LevelPrefixRegex = new(
         @"^LVL\s+(?<lvl>\d+)\s*-\s*(?<cost>(?:\$\d+(?:/\d+\s*PC)?|\d+\s*PC))(?<sep>\s*[-:]\s*)(?<body>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     private static readonly Regex PricePrefixRegex = new(
         @"^(?<cost>\$\d+(?:/\d+\s*PC)?):\s*(?<body>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     // Dynamic LGU terminal / UI / HUD format strings
     private static readonly (Regex Pattern, Func<Match, string> Format)[] DynamicRules =
@@ -351,7 +351,7 @@ internal static class LategameUpgradesTranslator
     };
 
     private static Regex Rx(string pattern) =>
-        new(pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        new(pattern, RegexOptions.IgnoreCase, RxTimeout);
 
     public static bool TryLookupScoped(string key, out string translated)
     {

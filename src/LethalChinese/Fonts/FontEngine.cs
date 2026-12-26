@@ -206,7 +206,9 @@ internal static class FontEngine
         _prewarmTotalAdded = 0;
     }
 
-    private static bool IsOurFallbackFont(TMP_FontAsset fontAsset)
+    private static readonly int UnderlayOffsetXId = Shader.PropertyToID("_UnderlayOffsetX");
+
+    internal static bool IsOurFallbackFont(TMP_FontAsset fontAsset)
     {
         if (ReferenceEquals(fontAsset, _primaryFallback) || ReferenceEquals(fontAsset, _systemFallback))
             return true;
@@ -284,6 +286,28 @@ internal static class FontEngine
             return;
 
         NormalizeFallbackMaterial(mat);
+    }
+
+    /// <summary>
+    /// Restores normalized material parameters after third-party font patchers (such as rectorado-FontUpdate)
+    /// overwrite _UnderlayDilate / _UnderlayOffsetX on host fonts, while preserving both third-party Latin
+    /// fallbacks and our Chinese fallback chain.
+    /// </summary>
+    internal static void RestoreHostFontMaterialAfterThirdParty(TMP_FontAsset? fontAsset)
+    {
+        if (fontAsset == null || IsOurFallbackFont(fontAsset))
+            return;
+
+        EnsureFontAssetHasChineseFallback(fontAsset);
+
+        var mat = fontAsset.material;
+        if (mat == null || !NormalizedMaterialIds.Contains(mat.GetInstanceID()))
+            return;
+
+        if (mat.HasProperty(ShaderUtilities.ID_UnderlayDilate))
+            mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0f);
+        if (mat.HasProperty(UnderlayOffsetXId))
+            mat.SetFloat(UnderlayOffsetXId, 0f);
     }
 
     /// <summary>

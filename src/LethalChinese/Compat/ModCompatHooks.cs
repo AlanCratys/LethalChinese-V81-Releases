@@ -24,7 +24,12 @@ namespace LethalChinese.Compat;
 internal static class ModCompatHooks
 {
     private static bool _startupInstalled;
+    private static bool _lethalConfigHooksInstalled;
+    private static bool _modpackStartupInstalled;
     private static bool _inGameInstalled;
+    private static bool _modpackInGameInstalled;
+    private static bool _fontUpdateFontHookInstalled;
+    private static bool _lobbyPasswordHooksInstalled;
     private static FieldInfo? _lobbyKickReasonField;
     private static bool _lobbyKickFieldChecked;
     private static bool _inputUtilsLookedUp;
@@ -33,10 +38,23 @@ internal static class ModCompatHooks
     private static bool _brutalUiFieldsChecked;
     private static FieldInfo? _brutalPanelTextField;
     private static FieldInfo? _brutalLetterField;
+    private static bool _giTextCanvasChecked;
+    private static PropertyInfo? _giTextCanvasProp;
+    private static bool _obcTextRendererChecked;
+    private static FieldInfo? _obcTextRendererField;
+    private static bool _showLootFieldChecked;
+    private static FieldInfo? _showLootTextMeshField;
+    private static bool _shipLootCruiserFieldChecked;
+    private static FieldInfo? _shipLootCruiserTextMeshField;
+    private static bool _uiSellTrackerFieldsChecked;
+    private static FieldInfo? _uiSellTrackerTextField;
+    private static FieldInfo? _uiSellOvertimeTextField;
+    private static bool _coronerDataFieldChecked;
+    private static FieldInfo? _coronerLanguageDataField;
 
     private static readonly Regex ShotgunAmmoRegex = new(
         @"^Fire\s*\(([^)]+)\)\s*\((ON|OFF)\)\s*:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Dictionary<string, string> InputUtilsLocaleOverrides = new(StringComparer.Ordinal)
     {
@@ -76,30 +94,114 @@ internal static class ModCompatHooks
 
         // 3. LethalConfig — Info box, tooltips, mod info, dialogs
         if (LethalChineseConfig.EnableLethalConfigTranslation.Value)
-        {
-            if (TryPatch(harmony, "LethalConfig.Mods.ModInfo", "ToString", postfix: nameof(LethalConfigModInfoPostfix)))
-                count++;
-            if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigInfoBox", "SetConfigInfo", prefix: nameof(LethalConfigInfoPrefix)))
-                count++;
-            if (TryPatch(harmony, "LethalConfig.MonoBehaviours.Tooltip", "SetText", prefix: nameof(LethalConfigTooltipPrefix)))
-                count++;
-            if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigMenu", "Open", postfix: nameof(LethalConfigOpenComponentPostfix)))
-                count++;
-            if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigMenuNotification", "SetNotificationContent", prefix: nameof(LethalConfigNotificationPrefix)))
-                count++;
-            if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ColorPicker.ConfigMenuColorPicker", "Open", postfix: nameof(LethalConfigOpenComponentPostfix)))
-                count++;
-        }
+            count += InstallLethalConfigHooks(harmony);
 
-        // 4. LCBetterSaves
+        // 4. Coroner — auto-select Coroner's built-in zh-cn strings & supplement 25 missing upstream zh-cn death tags
+        if (TryPatch(harmony, "Coroner.PluginConfig", "GetSelectedLanguage",
+                postfix: nameof(CoronerSelectedLanguagePostfix)))
+            count++;
+        if (TryPatch(harmony, "Coroner.LanguageHandler", "LoadLanguageData",
+                postfix: nameof(CoronerLanguageLoadPostfix)))
+            count++;
+        TrySupplementAlreadyLoadedCoroner();
+
+        // 5. Auto-detect compatibility for community mods checking the legacy LCChineseProject GUID
+        // (EnhancedSpectator, InfectionBar) so their built-in Chinese UI activates automatically.
+        if (TryPatch(harmony, "EnhancedSpectator.Config.LCChineseProjectDetection", "IsInstalled",
+                postfix: nameof(AlwaysTruePostfix)))
+            count++;
+        if (TryPatch(harmony, "EnhancedSpectator.Config.LCChineseProjectDetection", "ContainsPluginGuid",
+                postfix: nameof(AlwaysTruePostfix)))
+            count++;
+        if (TryPatch(harmony, "IndependentCadaverInfectionBar.ChineseProjectIdentity", "IsInstalled",
+                postfix: nameof(AlwaysTruePostfix)))
+            count++;
+        if (TryPatch(harmony, "IndependentCadaverInfectionBar.ChineseProjectIdentity", "IsKnownPluginGuid",
+                postfix: nameof(IsKnownChinesePluginGuidPostfix)))
+            count++;
+
+        // 6. InputUtils locale overrides (best-effort at startup; re-applied in LoadKeybindsUI)
+        ApplyInputUtilsLocaleOverrides();
+
+        // 7. Extended modpack startup hooks (gated by EnableModpackCompat)
+        count += InstallModpackStartupHooks(harmony);
+
+        if (count > 0)
+            Plugin.Log.LogInfo($"[ModCompat] Installed {count} startup 3rd-party mod hook(s).");
+    }
+
+    internal static void EnsureLethalConfigHooks(Harmony harmony)
+    {
+        if (!LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+            return;
+
+        int added = InstallLethalConfigHooks(harmony);
+        if (added > 0)
+            Plugin.Log.LogInfo($"[ModCompat] Installed {added} LethalConfig hook(s).");
+    }
+
+    private static int InstallLethalConfigHooks(Harmony harmony)
+    {
+        if (_lethalConfigHooksInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+            return 0;
+
+        int count = 0;
+        if (TryPatch(harmony, "LethalConfig.Mods.ModInfo", "ToString", postfix: nameof(LethalConfigModInfoPostfix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigInfoBox", "SetConfigInfo", prefix: nameof(LethalConfigInfoPrefix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.Tooltip", "SetText", prefix: nameof(LethalConfigTooltipPrefix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigMenu", "Open", postfix: nameof(LethalConfigOpenComponentPostfix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigMenuNotification", "SetNotificationContent", prefix: nameof(LethalConfigNotificationPrefix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ColorPicker.ConfigMenuColorPicker", "Open", postfix: nameof(LethalConfigOpenComponentPostfix)))
+            count++;
+
+        if (count > 0)
+            _lethalConfigHooksInstalled = true;
+        return count;
+    }
+
+    internal static void EnsureLateStartupHooks(Harmony harmony)
+    {
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value)
+            return;
+
+        EnsureFontUpdateCompat(harmony);
+        EnsureModpackHooks(harmony);
+    }
+
+    internal static void EnsureModpackHooks(Harmony harmony)
+    {
+        if (!LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+            return;
+
+        int added = InstallModpackStartupHooks(harmony);
+        if (_inGameInstalled)
+            added += InstallModpackInGameHooks(harmony);
+        if (added > 0)
+            Plugin.Log.LogInfo($"[ModCompat] Installed {added} extended modpack hook(s).");
+    }
+
+    private static int InstallModpackStartupHooks(Harmony harmony)
+    {
+        if (_modpackStartupInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+            return 0;
+
+        _modpackStartupInstalled = true;
+        int count = 0;
+
+        // LCBetterSaves
         if (TryPatch(harmony, "LCBetterSaves.Plugin", "InitializeBetterSaves", postfix: nameof(BetterSavesInitPostfix)))
             count++;
 
-        // 5. QuickSell
+        // QuickSell
         if (TryPatch(harmony, "QuickSell.QuickSell", "FancyChatDisplay", prefix: nameof(QuickSellFancyChatPrefix)))
             count++;
 
-        // 6. TooManyEmotes — "[E] Sync emote" late-update compat
+        // TooManyEmotes — "[E] Sync emote" late-update compat
         if (LethalChineseConfig.FindType("TooManyEmotes.Patches.SyncWithEmoteControllerManager") != null)
         {
             try
@@ -116,40 +218,81 @@ internal static class ModCompatHooks
             catch { }
         }
 
-        // 7. Coroner — auto-select Coroner's built-in zh-cn strings & supplement 25 missing upstream zh-cn death tags
-        if (TryPatch(harmony, "Coroner.PluginConfig", "GetSelectedLanguage",
-                postfix: nameof(CoronerSelectedLanguagePostfix)))
-            count++;
-        if (TryPatch(harmony, "Coroner.LanguageHandler", "LoadLanguageData",
-                postfix: nameof(CoronerLanguageLoadPostfix)))
-            count++;
-        TrySupplementAlreadyLoadedCoroner();
-
-        // 8. Auto-detect compatibility for community mods checking the legacy LCChineseProject GUID
-        // (EnhancedSpectator, InfectionBar) so their built-in Chinese UI activates automatically.
-        if (TryPatch(harmony, "EnhancedSpectator.Config.LCChineseProjectDetection", "IsInstalled",
-                postfix: nameof(AlwaysTruePostfix)))
-            count++;
-        if (TryPatch(harmony, "EnhancedSpectator.Config.LCChineseProjectDetection", "ContainsPluginGuid",
-                postfix: nameof(AlwaysTruePostfix)))
-            count++;
-        if (TryPatch(harmony, "IndependentCadaverInfectionBar.ChineseProjectIdentity", "IsInstalled",
-                postfix: nameof(AlwaysTruePostfix)))
-            count++;
-        if (TryPatch(harmony, "IndependentCadaverInfectionBar.ChineseProjectIdentity", "IsKnownPluginGuid",
-                postfix: nameof(IsKnownChinesePluginGuidPostfix)))
-            count++;
-
-        // 9. Guard 4902-Cruiser_Additions.hold_item against IndexOutOfRangeException when currentItemSlot == 50 (ItemOnlySlot)
+        // Guard 4902-Cruiser_Additions.hold_item against IndexOutOfRangeException when currentItemSlot == 50 (ItemOnlySlot)
         if (TryPatch(harmony, "kirby.cruiser_additions", "hold_item",
                 prefix: nameof(CruiserAdditionsHoldItemPrefix)))
             count++;
 
-        // 10. InputUtils locale overrides (best-effort at startup; re-applied in LoadKeybindsUI)
-        ApplyInputUtilsLocaleOverrides();
+        // rectorado-FontUpdate font material / own-font guard (idempotent; also re-checked in Plugin.Start)
+        if (EnsureFontUpdateCompat(harmony))
+            count++;
 
-        if (count > 0)
-            Plugin.Log.LogInfo($"[ModCompat] Installed {count} startup 3rd-party mod hook(s).");
+        return count;
+    }
+
+    internal static bool EnsureFontUpdateCompat(Harmony harmony)
+    {
+        if (_fontUpdateFontHookInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+            return false;
+
+        try
+        {
+            MethodInfo? target = null;
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int i = 0; i < assemblies.Length; i++)
+            {
+                if (!string.Equals(assemblies[i].GetName().Name, "FontUpdate", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var loaderType = assemblies[i].GetType("FontUpdate.FontLoader", throwOnError: false);
+                target = loaderType?.GetMethod(
+                    "PatchFontAwake",
+                    BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(TMP_FontAsset) },
+                    null);
+                if (target != null)
+                    break;
+            }
+
+            if (target == null)
+                return false;
+
+            var pre = new HarmonyMethod(typeof(ModCompatHooks), nameof(FontUpdatePatchFontAwakePrefix))
+            {
+                priority = Priority.First
+            };
+            var post = new HarmonyMethod(typeof(ModCompatHooks), nameof(FontUpdatePatchFontAwakePostfix))
+            {
+                priority = Priority.Last
+            };
+            harmony.Patch(target, prefix: pre, postfix: post);
+            _fontUpdateFontHookInstalled = true;
+            Plugin.Log.LogInfo("[ModCompat] Installed rectorado-FontUpdate TMP_FontAsset material guard.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[ModCompat] Skipped FontUpdate font guard: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static bool FontUpdatePatchFontAwakePrefix(TMP_FontAsset? __0)
+    {
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+            return true;
+
+        if (__0 == null || __0.material == null || FontEngine.IsOurFallbackFont(__0))
+            return false;
+
+        return true;
+    }
+
+    private static void FontUpdatePatchFontAwakePostfix(TMP_FontAsset? __0)
+    {
+        if (!Plugin.IsShuttingDown && LethalChineseConfig.EnableModpackCompat.Value && __0 != null)
+            FontEngine.RestoreHostFontMaterialAfterThirdParty(__0);
     }
 
     public static void InstallInGameHooks(Harmony harmony)
@@ -179,12 +322,37 @@ internal static class ModCompatHooks
                 postfix: nameof(ShowLootOnPlanetPostfix)))
             count++;
 
-        // 4. ShipLootCruiser
+        // 4. ShotgunAmmoIndicator
+        if (TryPatch(harmony, "ShotgunAmmoIndicator.AmmoIndicator+AmmoPatch", "CustomPatch",
+                postfix: nameof(ShotgunAmmoIndicatorPostfix)))
+            count++;
+
+        // 5. LethalSponge — restore localized textures if ResizeAllTextures runs after TextureEngine
+        if (TryPatch(harmony, "Scoops.service.TextureService", "ResizeAllTextures",
+                postfix: nameof(LethalSpongeResizeTexturesPostfix)))
+            count++;
+
+        // 6. Extended modpack in-game hooks (gated by EnableModpackCompat)
+        count += InstallModpackInGameHooks(harmony);
+
+        if (count > 0)
+            Plugin.Log.LogInfo($"[ModCompat] Installed {count} in-game 3rd-party mod hook(s).");
+    }
+
+    private static int InstallModpackInGameHooks(Harmony harmony)
+    {
+        if (_modpackInGameInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+            return 0;
+
+        _modpackInGameInstalled = true;
+        int count = 0;
+
+        // ShipLootCruiser
         if (TryPatch(harmony, "ShipLootCruiser.Patches.HudManagerPatcher", "PingScan_performedPrePatch",
                 postfix: nameof(ShipLootCruiserPostfix)))
             count++;
 
-        // 5. UISellTracker
+        // UISellTracker
         if (TryPatch(harmony, "UISellTracker.Patches", "PostAddObjectToDeskClientRpc",
                 postfix: nameof(UISellTrackerPostfix)))
             count++;
@@ -192,17 +360,7 @@ internal static class ModCompatHooks
                 postfix: nameof(UISellTrackerPostfix)))
             count++;
 
-        // 6. ShotgunAmmoIndicator
-        if (TryPatch(harmony, "ShotgunAmmoIndicator.AmmoIndicator+AmmoPatch", "CustomPatch",
-                postfix: nameof(ShotgunAmmoIndicatorPostfix)))
-            count++;
-
-        // 7. LethalSponge — restore localized textures if ResizeAllTextures runs after TextureEngine
-        if (TryPatch(harmony, "Scoops.service.TextureService", "ResizeAllTextures",
-                postfix: nameof(LethalSpongeResizeTexturesPostfix)))
-            count++;
-
-        // 8. BrutalCompanyMinus / BrutalCompanyMinusExtraReborn — EventGUI CJK font fallback & keycap protection
+        // BrutalCompanyMinus / BrutalCompanyMinusExtraReborn — EventGUI CJK font fallback & keycap protection
         if (TryPatch(harmony, "BrutalCompanyMinus.UI", "Start",
                 postfix: nameof(BrutalCompanyUiStartPostfix)))
         {
@@ -218,8 +376,7 @@ internal static class ModCompatHooks
             catch { }
         }
 
-        if (count > 0)
-            Plugin.Log.LogInfo($"[ModCompat] Installed {count} in-game 3rd-party mod hook(s).");
+        return count;
     }
 
     public static void ApplyInputUtilsLocaleOverrides()
@@ -379,8 +536,12 @@ internal static class ModCompatHooks
     {
         try
         {
-            var field = handler.GetType().GetField("languageData", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (field?.GetValue(handler) is not Dictionary<string, List<string>> data)
+            if (!_coronerDataFieldChecked)
+            {
+                _coronerDataFieldChecked = true;
+                _coronerLanguageDataField = handler.GetType().GetField("languageData", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            if (_coronerLanguageDataField?.GetValue(handler) is not Dictionary<string, List<string>> data)
                 return;
 
             int added = 0;
@@ -423,7 +584,8 @@ internal static class ModCompatHooks
     // Start runs after BepInEx has loaded optional plugins, including late-loaded HostingUI.
     internal static void InstallLobbyPasswordHooks(Harmony harmony)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value) return;
+        if (_lobbyPasswordHooksInstalled || Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value) return;
+        _lobbyPasswordHooksInstalled = true;
         TryPatch(harmony, "LobbyImprovements.HostingUI", "MenuManager_Awake",
             postfix: nameof(LobbyHostPasswordPostfix));
         TryPatch(harmony, "LobbyImprovements.HostingUI", "MM_DisplayMenuNotification",
@@ -467,7 +629,7 @@ internal static class ModCompatHooks
 
     private static void LethalConfigModInfoPostfix(ref string __result)
     {
-        if (Plugin.IsShuttingDown || string.IsNullOrEmpty(__result))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__result))
             return;
 
         __result = __result.Replace(
@@ -477,7 +639,7 @@ internal static class ModCompatHooks
 
     private static void LethalConfigInfoPrefix(ref string __0)
     {
-        if (Plugin.IsShuttingDown || string.IsNullOrEmpty(__0))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__0))
             return;
 
         Action<string>? observer = LethalChineseConfig.CollectMissing.Value
@@ -489,15 +651,16 @@ internal static class ModCompatHooks
 
     private static void LethalConfigTooltipPrefix(ref string __0)
     {
-        if (Plugin.IsShuttingDown || string.IsNullOrEmpty(__0))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__0))
             return;
 
         const string prefix = "<b>Modifying this entry is currently disabled:</b>";
         if (__0.StartsWith(prefix, StringComparison.Ordinal))
         {
-            __0 = ChineseVariantConverter.ApplyVariant(
-                "<b>当前无法修改此项：</b>" +
-                __0.Substring(prefix.Length).Replace("<b>No reason provided.</b>", "<b>未提供原因。</b>"));
+            string rest = __0.Substring(prefix.Length).Replace("<b>No reason provided.</b>", "<b>未提供原因。</b>");
+            if (LocalizationEngine.ContainsAsciiLetter(rest))
+                rest = LocalizationEngine.Translate(rest);
+            __0 = ChineseVariantConverter.ApplyVariant("<b>当前无法修改此项：</b>" + rest);
             return;
         }
 
@@ -507,13 +670,13 @@ internal static class ModCompatHooks
 
     private static void LethalConfigOpenComponentPostfix(object? __instance)
     {
-        if (!Plugin.IsShuttingDown && __instance is Component comp && comp != null)
+        if (!Plugin.IsShuttingDown && LethalChineseConfig.EnableLethalConfigTranslation.Value && __instance is Component comp && comp != null)
             LocalizationEngine.TranslateTree(comp.transform);
     }
 
     private static void LethalConfigNotificationPrefix(ref string text, ref string button)
     {
-        if (Plugin.IsShuttingDown)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
             return;
 
         if (!string.IsNullOrEmpty(text))
@@ -524,7 +687,7 @@ internal static class ModCompatHooks
 
     private static void BetterSavesInitPostfix()
     {
-        if (Plugin.IsShuttingDown)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
             return;
 
         var panel = GameObject.Find("Canvas/MenuContainer/LobbyHostSettings/FilesPanel");
@@ -534,7 +697,7 @@ internal static class ModCompatHooks
 
     private static void QuickSellFancyChatPrefix(ref string message, ref string title)
     {
-        if (Plugin.IsShuttingDown)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
             return;
 
         if (!string.IsNullOrEmpty(title))
@@ -545,19 +708,20 @@ internal static class ModCompatHooks
 
     private static void TooManyEmotesLateUpdatePrefix(PlayerControllerB __instance)
     {
-        if (Plugin.IsShuttingDown || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
             return;
 
         var tip = __instance.cursorTip;
         if (tip != null && !string.IsNullOrEmpty(tip.text) &&
-            tip.text.IndexOf("同步动作", StringComparison.Ordinal) >= 0 &&
+            (tip.text.IndexOf("同步动作", StringComparison.Ordinal) >= 0 ||
+             tip.text.IndexOf("同步動作", StringComparison.Ordinal) >= 0) &&
             tip.text.IndexOf("[E]", StringComparison.Ordinal) >= 0)
             tip.text = "[E] Sync emote";
     }
 
     private static void TooManyEmotesLateUpdatePostfix(PlayerControllerB __instance)
     {
-        if (Plugin.IsShuttingDown || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
             return;
 
         var tip = __instance.cursorTip;
@@ -596,8 +760,12 @@ internal static class ModCompatHooks
 
         try
         {
-            var prop = monitor.GetType().GetProperty("TextCanvas", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            var tmp = prop?.GetValue(monitor) as TMP_Text;
+            if (!_giTextCanvasChecked)
+            {
+                _giTextCanvasChecked = true;
+                _giTextCanvasProp = monitor.GetType().GetProperty("TextCanvas", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            var tmp = _giTextCanvasProp?.GetValue(monitor) as TMP_Text;
             if (tmp == null)
                 return;
 
@@ -619,8 +787,12 @@ internal static class ModCompatHooks
 
         try
         {
-            var field = __instance.GetType().GetField("textRenderer", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            var tmp = field?.GetValue(__instance) as TMP_Text;
+            if (!_obcTextRendererChecked)
+            {
+                _obcTextRendererChecked = true;
+                _obcTextRendererField = __instance.GetType().GetField("textRenderer", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            var tmp = _obcTextRendererField?.GetValue(__instance) as TMP_Text;
             TranslateTmpComponent(tmp);
         }
         catch { }
@@ -633,23 +805,31 @@ internal static class ModCompatHooks
 
         try
         {
-            var t = LethalChineseConfig.FindType("ShowLootOnPlanet.Patches.ScanPatch");
-            var f = t?.GetField("textMesh", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-            TranslateTmpComponent(f?.GetValue(null) as TMP_Text);
+            if (!_showLootFieldChecked)
+            {
+                _showLootFieldChecked = true;
+                var t = LethalChineseConfig.FindType("ShowLootOnPlanet.Patches.ScanPatch");
+                _showLootTextMeshField = t?.GetField("textMesh", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            }
+            TranslateTmpComponent(_showLootTextMeshField?.GetValue(null) as TMP_Text);
         }
         catch { }
     }
 
     private static void ShipLootCruiserPostfix()
     {
-        if (Plugin.IsShuttingDown)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
             return;
 
         try
         {
-            var t = LethalChineseConfig.FindType("ShipLootCruiser.Patches.HudManagerPatcher");
-            var f = t?.GetField("_textMesh", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-            var tmp = f?.GetValue(null) as TMP_Text;
+            if (!_shipLootCruiserFieldChecked)
+            {
+                _shipLootCruiserFieldChecked = true;
+                var t = LethalChineseConfig.FindType("ShipLootCruiser.Patches.HudManagerPatcher");
+                _shipLootCruiserTextMeshField = t?.GetField("_textMesh", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            }
+            var tmp = _shipLootCruiserTextMeshField?.GetValue(null) as TMP_Text;
             if (tmp != null)
             {
                 tmp.enableWordWrapping = false;
@@ -662,15 +842,23 @@ internal static class ModCompatHooks
 
     private static void UISellTrackerPostfix()
     {
-        if (Plugin.IsShuttingDown)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
             return;
 
         try
         {
-            var t = LethalChineseConfig.FindType("UISellTracker.Patches");
-            if (t == null) return;
-            TranslateTmpComponent(t.GetField("TrackerText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as TMP_Text);
-            TranslateTmpComponent(t.GetField("OvertimeText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as TMP_Text);
+            if (!_uiSellTrackerFieldsChecked)
+            {
+                _uiSellTrackerFieldsChecked = true;
+                var t = LethalChineseConfig.FindType("UISellTracker.Patches");
+                if (t != null)
+                {
+                    _uiSellTrackerTextField = t.GetField("TrackerText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    _uiSellOvertimeTextField = t.GetField("OvertimeText", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                }
+            }
+            TranslateTmpComponent(_uiSellTrackerTextField?.GetValue(null) as TMP_Text);
+            TranslateTmpComponent(_uiSellOvertimeTextField?.GetValue(null) as TMP_Text);
         }
         catch { }
     }
@@ -732,7 +920,7 @@ internal static class ModCompatHooks
 
     private static void BrutalCompanyUiStartPostfix(object? __instance)
     {
-        if (Plugin.IsShuttingDown || __instance == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null)
             return;
 
         try

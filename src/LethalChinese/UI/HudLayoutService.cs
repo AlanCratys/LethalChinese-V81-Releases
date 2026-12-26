@@ -75,6 +75,7 @@ internal static class HudLayoutService
         float gap = Mathf.Clamp(LethalChineseConfig.HandsFullInventoryGap?.Value ?? 14f, 0f, 60f);
 
         var handsFull = hud.holdingTwoHandedItem;
+        float handsFullWorldTop = float.MinValue;
         if (handsFull != null)
         {
             var rt = handsFull.rectTransform;
@@ -90,6 +91,7 @@ internal static class HudLayoutService
                 handsFull.enableWordWrapping = false;
                 handsFull.overflowMode = TextOverflowModes.Overflow;
                 LiftRectAboveInventory(rt, hud, gap);
+                handsFullWorldTop = GetVisualWorldTop(handsFull);
             }
         }
 
@@ -107,9 +109,25 @@ internal static class HudLayoutService
             {
                 FontEngine.EnsureFontAssetHasChineseFallback(typing.font);
                 typing.overflowMode = TextOverflowModes.Overflow;
-                LiftRectAboveInventory(rt, hud, gap);
+                // Keep typingIndicator cleanly stacked above holdingTwoHandedItem even when they
+                // belong to different parent RectTransforms/scales (compute via shared world space!).
+                float extraBottomFloor = float.MinValue;
+                if (handsFullWorldTop > float.MinValue && rt.parent is RectTransform typingParent)
+                {
+                    float hfTopInTypingParent = typingParent.InverseTransformPoint(new Vector3(0f, handsFullWorldTop, 0f)).y;
+                    float visualPadding = Math.Max(10f, typing.fontSize * 0.45f);
+                    extraBottomFloor = hfTopInTypingParent + visualPadding;
+                }
+                LiftRectAboveInventory(rt, hud, gap, extraBottomFloor);
             }
         }
+    }
+
+    private static bool IsReservedSideSlotFrame(UnityEngine.UI.Image? img)
+    {
+        return img != null &&
+               img.name != null &&
+               img.name.IndexOf("ReservedItemSlot", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private static int CountActiveSlotFrames(HUDManager hud)
@@ -121,7 +139,8 @@ internal static class HudLayoutService
         int count = 0;
         for (int i = 0; i < frames.Length; i++)
         {
-            if (frames[i] != null && frames[i].gameObject.activeInHierarchy)
+            var img = frames[i];
+            if (img != null && img.gameObject.activeInHierarchy && !IsReservedSideSlotFrame(img))
                 count++;
         }
         return count;
@@ -140,7 +159,35 @@ internal static class HudLayoutService
             rt.anchoredPosition = orig;
     }
 
-    private static void LiftRectAboveInventory(RectTransform target, HUDManager hud, float gapPixels)
+    private static float GetVisualWorldTop(TMP_Text tmp)
+    {
+        var rt = tmp.rectTransform;
+        rt.GetWorldCorners(CornerBuffer);
+        float maxWorldY = float.MinValue;
+        float minWorldY = float.MaxValue;
+        for (int i = 0; i < 4; i++)
+        {
+            float y = CornerBuffer[i].y;
+            if (y > maxWorldY) maxWorldY = y;
+            if (y < minWorldY) minWorldY = y;
+        }
+
+        // TMP_Text with Overflow can render taller than its small RectTransform box (e.g. holdingTwoHandedItem);
+        // derive the visual glyph top from preferredHeight in world units so stacked labels never touch.
+        float rectH = maxWorldY - minWorldY;
+        float prefH = tmp.preferredHeight > 0f ? tmp.preferredHeight : tmp.fontSize * 1.35f;
+        float worldPrefH = Math.Abs(rt.TransformVector(new Vector3(0f, prefH, 0f)).y);
+        if (worldPrefH > rectH)
+        {
+            float centerY = (minWorldY + maxWorldY) * 0.5f;
+            float overflowTop = centerY + worldPrefH * 0.5f;
+            if (overflowTop > maxWorldY)
+                maxWorldY = overflowTop;
+        }
+        return maxWorldY;
+    }
+
+    private static void LiftRectAboveInventory(RectTransform target, HUDManager hud, float gapPixels, float minBottomFloor = float.MinValue)
     {
         if (target.parent is not RectTransform parentRect)
             return;
@@ -160,7 +207,7 @@ internal static class HudLayoutService
                 minLocalY = ly;
         }
 
-        float desiredBottomY = inventoryTopY + gapPixels;
+        float desiredBottomY = Math.Max(inventoryTopY + gapPixels, minBottomFloor);
         if (minLocalY < desiredBottomY)
         {
             float deltaY = desiredBottomY - minLocalY;
@@ -172,31 +219,75 @@ internal static class HudLayoutService
     private static bool TryGetInventoryTopInParentSpace(HUDManager hud, RectTransform targetParent, out float maxTopY)
     {
         maxTopY = float.MinValue;
-        bool found = false;
-
         var frames = hud.itemSlotIconFrames;
-        if (frames != null)
+        if (frames == null || frames.Length == 0)
+            return false;
+
+        // Pass 1: find the bottom-most hotbar baseline & slot height while ignoring right-edge
+        // ReservedItemSlotCore stacks (which also append into HUDManager.itemSlotIconFrames).
+        float minBottomY = float.MaxValue;
+        float maxSlotHeight = 0f;
+        int validCount = 0;
+        for (int i = 0; i < frames.Length; i++)
         {
-            for (int i = 0; i < frames.Length; i++)
+            var img = frames[i];
+            if (img == null || !img.gameObject.activeInHierarchy || IsReservedSideSlotFrame(img))
+                continue;
+
+            var rect = img.rectTransform;
+            if (rect == null)
+                continue;
+
+            rect.GetWorldCorners(CornerBuffer);
+            float fMinY = float.MaxValue;
+            float fMaxY = float.MinValue;
+            for (int c = 0; c < 4; c++)
             {
-                var img = frames[i];
-                if (img == null || !img.gameObject.activeInHierarchy)
-                    continue;
+                float ly = targetParent.InverseTransformPoint(CornerBuffer[c]).y;
+                if (ly < fMinY) fMinY = ly;
+                if (ly > fMaxY) fMaxY = ly;
+            }
 
-                var rect = img.rectTransform;
-                if (rect == null)
-                    continue;
+            if (fMinY < minBottomY) minBottomY = fMinY;
+            float h = fMaxY - fMinY;
+            if (h > maxSlotHeight) maxSlotHeight = h;
+            validCount++;
+        }
 
-                rect.GetWorldCorners(CornerBuffer);
-                for (int c = 0; c < 4; c++)
-                {
-                    float ly = targetParent.InverseTransformPoint(CornerBuffer[c]).y;
-                    if (ly > maxTopY)
-                    {
-                        maxTopY = ly;
-                        found = true;
-                    }
-                }
+        if (validCount == 0)
+            return false;
+
+        // Pass 2: measure only bottom-band hotbar slots (allows taller/2-row HotbarPlus & HotbarRD bars
+        // while excluding any vertical side-column slot frames from launching HANDS FULL into mid-screen).
+        float maxAllowedBottomY = minBottomY + Math.Max(maxSlotHeight * 1.5f, 96f);
+        bool found = false;
+        for (int i = 0; i < frames.Length; i++)
+        {
+            var img = frames[i];
+            if (img == null || !img.gameObject.activeInHierarchy || IsReservedSideSlotFrame(img))
+                continue;
+
+            var rect = img.rectTransform;
+            if (rect == null)
+                continue;
+
+            rect.GetWorldCorners(CornerBuffer);
+            float fMinY = float.MaxValue;
+            float fMaxY = float.MinValue;
+            for (int c = 0; c < 4; c++)
+            {
+                float ly = targetParent.InverseTransformPoint(CornerBuffer[c]).y;
+                if (ly < fMinY) fMinY = ly;
+                if (ly > fMaxY) fMaxY = ly;
+            }
+
+            if (fMinY > maxAllowedBottomY)
+                continue;
+
+            if (fMaxY > maxTopY)
+            {
+                maxTopY = fMaxY;
+                found = true;
             }
         }
 

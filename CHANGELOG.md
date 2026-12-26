@@ -1,21 +1,26 @@
+## 0.2.1 · 2026-12-27
+
+- **新增 35 处原版贴图汉化（总计 70 处 / 86 份贴图文件）**：
+  - **公司巡航车 4 页维修手册与双状态车身**：完整汉化手册规格表、安全须知、挡位说明、引擎盖红字涂鸦、磁铁与终身质保，并为完好与烧毁双状态 4K 车身加入中文车门涂装（「公司巡航车 / 霍尔登电子 ®」）与机舱「注意！」警示贴；
+  - **HUD 罗盘、警报大字与 V81 开场过场**：新增高清 2× **「北/东/南/西」中文 HUD 罗盘**与红色「警报！」横幅大字，完整汉化 V81 开场过场（`ColdOpen1` / `ColdOpen2`）的 6 帧「警告 / 氧气告急」故障动画、「世间确有此地」/「醒来」剧情字卡及「十月」猫咪日历；同时加固剪贴板手册 2–4 页贴图匹配；
+  - **设施贴纸、矿井电梯、公司钻机与 14 类手持/场景道具**：新增设施警示贴（`warningStickers`）、储物箱贴纸（`containerStickers`）、机身型号标牌、矿井电梯面板 4 处「启动」标识（含镜像 UV 精准对齐）、公司大楼巨型钻机（「电池仓 / 公司专有 / 严禁挪用」与红字涂鸦「别说出去」）与抽水泵（「公司财产 / 型号 B410-61」）、头号马克杯与「早安！」咖啡杯、随机药瓶（瓶签与手写纸条）、震爆弹罐身军规喷字、吹风机「高/关/低」挡位、电池「动力电池」、生日彩旗「生日快乐」与粉色气球、瓦楞纸箱（「男式袜子 / 中国制造」）、电视「H.公司 / 调台 / 电源」、微波炉后盖高压警示铭牌与庄园卫浴瓶罐标签；所有大型 1K/2K/4K 道具贴图均保留原版材质质感且体积极小。
+- **百余款常用模组配置说明 100% 补全**：补全 110+ 款常用社区模组在 `LethalConfig` 中的选项说明、多行长说明与通用分组标题（涵盖 `GeneralImprovements`、`LethalSponge`、`ImmersiveVisor`、`OpenBodyCams`、`MattyFixes`、`CullFactory`、`CruiserImproved`、`GoodItemScan`、`ButteryFixes`、`BetterFog`、`BetterStamina`、`LethalPerformance`、`PathfindingLagFix`、`DawnLib` 等）；仅在安装 `LethalConfig` 且开启配置汉化时按需加载，未安装零内存占用，简繁中文均自动生效。
+- **自研系列模组与应急骰子补全**：完整补齐 `ALAN_TEAM` 系列模组（`AntiCheat`、`LethalGifts`、`HostRandomSize`、`RealisticMasked`、`StayLobby`、`SkinwalkersCompat`、`LethalChinese` 等）的配置分组、选项名、按钮与 `/size` 聊天用法提示，并补齐 `Emergency Dice Updated` 全部剩余设置说明。
+- **整合包扩展汉化独立开关（`EnableModpackCompat`，默认关闭，支持实时切换）**：默认仅加载原版与 `PURE` 基础优化向内容，未启用的整合包与单模组词库区块在读取时直接跳过、不占内存与性能，并修复仅安装 `Interactive_Terminal_API` 时误加载后期升级词库的问题；使用 `LITE_V81`、后期飞船升级、随机事件、应急骰子等整合包时，在配置中开启 `EnableModpackCompat` 即可即时启用全部已适配整合包汉化与按模组精确加载。
+- **多模组生态兼容与排版体验优化**：新增 `FontUpdate` 聊天输入法与字体材质兼容、修复 `ReservedItemSlotCore` 侧边预留槽导致「双手已满 / 正在输入」上移的问题，并错开两者同时显示时的垂直位置避免重叠；修复繁体模式下多行提示与自定义 `.cfg` 词库的转换遗漏；加固 `ChuxiaFixes` 玩家头顶名牌保护；扩展 `WeatherRegistry` / `WeatherTweaks` / `LethalElements` 复合彩色天气（含双天气、变天与不确定天气）在大屏与终端中的中文显示；补充 `LethalSettings`、`QuickerVote`、`TooManyEmotes`、`ReviveCompany`、`BunkbedRevive`、`LethalCasino`、`SellMyScrap`、`LethalProgression`、`Interior Title Cards` 等界面与常用社区配置说明，并为 `LethalLevelLoader`、`FurnitureLock`、`WeatherRegistry`、`ShipColors`、`UnlockOnStart`、`UniversalRadar` 等大型自动生成配置加入动态说明模板。
+- **模组简介与说明文案精简**：将商店简介、主页与更新日志调整为简洁直观的玩家视角说明。
+
+- Added 35 new localized textures (70 total across 86 asset/patch files): all 4 pages of the Company Cruiser Service Manual, intact and destroyed Company Cruiser 4K body decals and caution stickers, a crisp 2x Chinese HUD compass (`北/东/南/西`), the HUD `ALERT!` banner, V81 `ColdOpen1/2` 6-frame `O2 CRITICAL` glitch animations, story cards and October calendar, plus facility warning/container stickers, mineshaft elevator panels, Company Building drill and pump stencils, coffee mugs, pill bottle labels and notes, stun grenade military stencils, hairdryer switches, battery, birthday banners and balloons, cardboard boxes, television bezel, microwave nameplate, and manor bathroom labels. Completed Chinese titles, section headers, and multi-line descriptions for 110+ popular community mods and the `ALAN_TEAM` mod suite inside `LethalConfig`, added compatibility fixes for `FontUpdate`, `ReservedItemSlotCore`, `ChuxiaFixes`, and `WeatherRegistry`/`WeatherTweaks`/`LethalElements` combined colored weathers, added dynamic config templates and UI translations for large V81 modpacks, finished all remaining `Emergency Dice Updated` config descriptions, and refined storefront copy for clarity.
+
 ## 0.2.0 · 2026-12-24
 
-### 架构与性能优化
-- **单主源 + 繁中差量覆盖**：词库改为 `zh-CN/` 单主源与 3 份精简繁中差量文件，切换语言加载时一次性生成内存映射（运行时零简繁转换开销），并补齐 67 组常用繁简字对及地区/量词规则。
-- **按需模块化词库**：将 `Lategame Upgrades`、`Brutal Company Minus`、`Emergency Dice` 独立拆分为按需模块词库；未安装对应模组时零内存与热路径开销，安装后自动识别激活。
-- **翻译引擎与渲染提速**：合并精确词表为单字典 + 微型大小写覆写表；新增锚点分桶正则路由（113/114 条行级正则自动建索引）、双代晋升有界缓存消除清空抖动，以及飞船加载期贴图单帧新解码上传配额。
-- **实用新功能**：新增 `LethalConfig` 多行配置描述与默认/最值页脚结构化整块翻译；新增外置自定义词库目录 `BepInEx/config/LethalChinese/custom/`（支持简繁覆写与 `LethalConfig` 一键「重载词库」热重载）；开启 `CollectMissing` 时同步导出扁平可直填的 `LethalChinese.custom-template.json`。
+- **更轻更快，按需加载**：未安装下列大型模组时其词库不会占用额外内存，进游戏与切换界面更流畅；优化内置贴图与离线字体，安装包体积比上个版本缩小约三分之一，下载与启动更快。
+- **自定义词库与配置说明优化**：支持将自制中文词库放到 `BepInEx/config/LethalChinese/custom/` 并在 `LethalConfig` 中点一下立即刷新，无需重启游戏；开启漏翻收集时同步导出可直接填写的翻译模板；优化 `LethalConfig` 多行设置说明与默认值/范围显示。
+- **后期飞船升级与交互终端（Lategame Upgrades & Interactive Terminal API）**：完整汉化 63 项飞船与个人升级、14 种怪物样本、契约与商店道具、按键说明、终端详情页与全部设置项；交互终端边框按中文宽度自动对齐，所有英文指令照常输入。
+- **随机事件（Brutal Company Minus & BCMER）**：完整汉化 231 个独立事件共 908 条描述、事件面板（自动显示中文并保留按键提示）、血月与面具掉落提示、自定义怪物/陷阱（手持地雷/手持机枪/自爆囤积虫/胡桃杀手/反制弹簧头等）与终端/聊天播报，不影响联机同步。
+- **应急骰子（Emergency Dice 原版 & Updated）**：完整汉化全部 222 个随机效果名称与提示、9 种骰子与扫描说明、商店介绍、幸运女神（Lady Luck）、调试/选效果菜单、按键名、两版本掷骰聊天播报与全部设置项，不干扰原版物品名。
 
-### 热门大型模组深度汉化（纯显示层，保留全部英文指令与多人联机兼容）
-- **Lategame Upgrades（后期飞船升级）v3.14.3 + Interactive Terminal API v1.3.3**：覆盖全部 63 项飞船/个人升级（含 17 字符截断显示名）、等级说明与个人/共享世界观、`lgu` / `contract` / 点数兑换等交互终端按东亚视觉宽度对齐重绘、14 种怪物样本、契约与商店道具、11 项键位、`InfoStrings` 终端详情与 603 项 `LethalConfig` 配置。
-- **随机事件（Brutal Company Minus v0.13.22 & BrutalCompanyMinusExtraReborn v2.3.0）**：覆盖合并去重后 231 个独立事件共 908 条描述、两版本 `EventGUI` 面板（自动挂载中文字体回退并保护键帽 `K`）、血月静电与面具掉落隐藏提示、自定义实体（手持地雷/手持机枪/自爆囤积虫/胡桃杀手/反制弹簧头等）、系统聊天事件/运费播报与 `moons` / `MHELP` / `MEVENTS` 等终端输出；不改动联机网络同步变量。
-- **应急骰子（Emergency Dice v1.1.26 & Emergency Dice Updated v1.14.2）**：覆盖全部 222 个随机效果名称与提示、9 种骰子道具与扫描副标题、商店 `INFO`、幸运女神（Lady Luck）、调试/选效果菜单、`InputUtils` 键位、两版本聊天掷骰播报与 200+ 项 `LethalConfig` 配置；短词严格作用域隔离，不污染原版物品与界面。
-
-### 安装包体积大幅缩减（约 -33%）
-- 35 张本地化贴图基于干净源图统一优化（`TetraChemicalTexLocalized` 规范降至 1024×1024，不透明 `YellowMineDoor` 转为高质量 JPEG，`FireExitLabel.png` 及所有透明 PNG 保持无损透明，贴图体积下降 28.3%）。
-- 内置离线楷体 `WenKaiV81-Regular.ttf` 重新精简为 5,427 字形（100% 覆盖全部简繁词库、GB2312 一级 3,755 常用简体及对应繁体与终端制表符，冷门生僻字由系统字体无缝回退，字体体积下降 45.5%），保留 SIL OFL 1.1 合规家族名 `WenKai V81`。
-
-- Major 0.2.0 release: single-master `zh-CN` + delta `zh-TW` overlay, on-demand modular mod packs, bucketed regex router & two-generation cache, structured `LethalConfig` multi-line formatter, and external `custom/` locale hot-reload. Added full display-layer Chinese support for `Lategame Upgrades` (with CJK-aligned `Interactive Terminal API` boxes), `Brutal Company Minus` / `BCMER`, and `Emergency Dice` (1.1.26 & Updated 1.14.2). Re-optimized textures and 5,427-glyph `WenKai V81` subset shrink the runtime package by ~33%.
+- Added full Simplified and Traditional Chinese support for `Lategame Upgrades` (with aligned `Interactive Terminal API` menus), `Brutal Company Minus` / `BCMER`, and `Emergency Dice` (original & Updated). Added support for external custom translation files in `BepInEx/config/LethalChinese/custom/` with one-click reload in `LethalConfig`, on-demand loading so unused mod packs take zero memory, and a ~33% smaller download.
 
 ## 0.1.7 · 2026-12-21
 

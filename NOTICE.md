@@ -1,3 +1,7 @@
+## 0.2.1 · 2026-12-26
+
+ALAN_TEAM 使用 AI 辅助独立补充了本机开发模组（`ALAN_TEAM` 系列）与 110+ 款社区模组在 `LethalConfig` 中的英文配置选项名、分组标题与完整多行说明译文（存放于 `mod-ui.json`、`mods/emergency-dice.json` 与按需模块 `mods/lethal-config.json`），并基于游戏原版 V81 贴图布局清室独立烘焙了 51 份新增中文贴图与局部贴片文件（覆盖 35 处原版游戏贴图，含公司巡航车手册与 4K 车身双状态涂装、HUD 罗盘与警报大字、V81 开场过场动画与字卡、设施警示贴/储物箱贴纸、矿井电梯面板、公司钻机与抽水泵、咖啡杯/药瓶/震爆弹/吹风机/电池/生日道具/纸箱/电视/微波炉/卫浴用品等，详见 `PROVENANCE.md`）。所有英文原文均仅取自游戏本体及各模组公开生成的 BepInEx `.cfg` 配置描述作为显示层匹配键，未引入或打包任何第三方源码、DLL、贴图、字体或音频，原游戏与模组权利归各自作者所有。
+
 ## 0.2.0 · 2026-12-24
 
 在保留既有上游署名、MIT/OFL 许可及全部历史归属说明的基础上，ALAN_TEAM 使用 AI 辅助完成了单主源模块化词库重构、性能与体积优化，并独立编写了以下六个第三方模组的纯反射显示层兼容代码与清室简繁中文译文。本包仅从各上游官方发行包或公开仓库提取英文界面原文作为匹配键，未引入、改编或打包任何上游源码、DLL、贴图、字体或音频，原英文文本与模组权利归各自作者所有：
@@ -32,5 +36,5 @@ Game and mod strings are used as matching keys. Rights to third-party game conte
 
 AI 辅助开发声明 / AI disclosure — ALAN_TEAM 使用 AI 辅助编写代码、文档、图标与离线测试。
 
-Corresponding source for 0.2.0 (free download via Code → Download ZIP)
-https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.0
+Corresponding source for 0.2.1 (free download via Code → Download ZIP)
+https://github.com/AlanCratys/LethalChinese-V81-Releases/tree/v0.2.1

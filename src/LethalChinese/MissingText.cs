@@ -30,9 +30,9 @@ internal static class MissingText
         public string Text = "";
     }
 
-    private static readonly Regex PureKeycapRegex = new(@"^\[[A-Za-z0-9 _+\-/]{1,16}\]$", RegexOptions.Compiled);
-    private static readonly Regex NumberedPlayerRegex = new(@"^Player #\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex VersionSuffixRegex = new(@"^(.+?)\s+v?\d+\.\d+(?:\.\d+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex PureKeycapRegex = new(@"^\[[A-Za-z0-9 _+\-/]{1,16}\]$", RegexOptions.None);
+    private static readonly Regex NumberedPlayerRegex = new(@"^Player #\d+$", RegexOptions.IgnoreCase);
+    private static readonly Regex VersionSuffixRegex = new(@"^(.+?)\s+v?\d+\.\d+(?:\.\d+)*$", RegexOptions.IgnoreCase);
 
     private static readonly HashSet<string> KnownPlaceholders = new(StringComparer.OrdinalIgnoreCase)
     {

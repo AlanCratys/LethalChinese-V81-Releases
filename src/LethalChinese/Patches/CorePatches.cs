@@ -140,8 +140,18 @@ internal static class CorePatches
         // 9. Chinese Chat & Terminal IME composition fix
         ChatImeCompat.Install(harmony);
 
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Plugin.Log.LogInfo("[Patches] Core Harmony hooks installed.");
+    }
+
+    public static void Shutdown()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        LocalizedCatalogueNodeIds.Clear();
+        FittedMeteorTextIds.Clear();
+        ScannerLastTextById.Clear();
+        ScannerTextsByElementId.Clear();
     }
 
     private static void PatchMethod(Harmony harmony, MethodBase? target, string? prefix = null, string? postfix = null)
@@ -168,10 +178,14 @@ internal static class CorePatches
 
         ModCompatRegistry.RefreshInstalledModsIfChanged();
         UiProtectionRegistry.Clear();
+        LocalizedCatalogueNodeIds.Clear();
+        FittedMeteorTextIds.Clear();
         ScannerTextsByElementId.Clear();
         ScannerLastTextById.Clear();
         _lastHoverTipId = 0;
         _lastHoverTipText = null;
+        _lastProcessedTerminalNodeId = 0;
+        _lastProcessedTerminalOutput = null;
         PlayerNameCompatService.ResetSceneCache();
         KeycapTypographyService.ResetCache();
         LocalizationEngine.RefreshAllSceneTexts();
@@ -336,8 +350,9 @@ internal static class CorePatches
         if (value!.Length > maxLen)
         {
             // Allow BrutalCompanyMinus / BrutalCompanyMinusExtraReborn <br>-delimited EventGUI panels (FixedString4096Bytes).
-            bool isBrutalPanel = string.Equals(text.name, "EventText", StringComparison.Ordinal) ||
-                                 BrutalCompanyTranslator.LooksLikeBrutalPanel(value);
+            bool isBrutalPanel = ModLocaleRegistry.IsBcmActive &&
+                                 (string.Equals(text.name, "EventText", StringComparison.Ordinal) ||
+                                  BrutalCompanyTranslator.LooksLikeBrutalPanel(value));
             if (!isBrutalPanel || value.Length > MaxBrutalPanelLength)
                 return true;
         }
@@ -368,7 +383,12 @@ internal static class CorePatches
         if (string.Equals(n, "PlayerName", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n, "UsernameText", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n, "PlayerUsername", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(n, "PlayerNameText", StringComparison.OrdinalIgnoreCase))
+            string.Equals(n, "PlayerNameText", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(n, "UsernameBillboard", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var pcb = text.GetComponentInParent<PlayerControllerB>(true);
+        if (pcb != null && ReferenceEquals(pcb.usernameBillboardText, text))
             return true;
 
         // Protect ONLY the actual usernameHeader inside QuickMenuManager.playerListSlots,
@@ -954,7 +974,6 @@ internal static class CorePatches
         TerminalFormatterCompat.EnsureInstalled(Plugin.HarmonyInstance);
         InteractiveTerminalCompat.EnsureInstalled(Plugin.HarmonyInstance);
         ModCompatHooks.InstallInGameHooks(Plugin.HarmonyInstance);
-        ModCompatRegistry.InstallInGameModules(Plugin.HarmonyInstance);
     }
 
     private static void TerminalTextPostProcessPrefix(ref string modifiedDisplayText)
@@ -1495,6 +1514,7 @@ internal static class CorePatches
         PlayerNameCompatService.ResetSceneCache();
         CompanySubtitleService.ResetForHud(__instance);
         RadiationWarningService.ResetForHud(__instance);
+        UiOverlayTextureService.ResetForHud(__instance);
         HudLayoutService.ResetForHud(__instance);
         PlayerNameCompatService.ApplyToChatUi(__instance);
 

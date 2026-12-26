@@ -20,29 +20,29 @@ internal static class InteractiveTerminalTranslator
     // Handles both 2-space and 4-space indentation plus nested <mark=...><color=#FFFFFFFF>  <color=#666666> tags
     private static readonly Regex UpgradeDotRowRegex = new(
         @"^(?<prefix>(?:>\s|\s+)(?:(?:<mark=[^>\r\n]{1,32}>|<color=[^>\r\n]{1,32}>|\s)*))(?<name>[^<●○\r\n]+?)(?<pad>\s+)(?<dots>[●○]+)(?<rest>.*)$",
-        RegexOptions.Compiled, RxTimeout);
+        RegexOptions.None, RxTimeout);
 
     // Cursor menu highlight line: "> <mark=...><color=...>  <color=...>ItemText</color></mark>" or "    <color=...>ItemText</color>"
     private static readonly Regex CursorRowRegex = new(
         @"^(?<lead>>\s|\s{2,})(?<open>(?:(?:<mark=[^>\r\n]{1,32}>|<color=[^>\r\n]{1,32}>|\s)*))(?<inner>.*?)(?<close>(?:</color>)*(?:</mark>)?)$",
-        RegexOptions.Compiled, RxTimeout);
+        RegexOptions.None, RxTimeout);
 
     // Counter line from ConvertPlayerCreditApplication: "  <0> Amount of credits to convert   $0"
     private static readonly Regex CounterRowRegex = new(
         @"^(?<counter><\d+>\s+)(?<label>.+?)(?<tail>\s+(?:\$\d+|\d+\s*PCs?))$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     private static readonly Regex PageFooterRegex = new(
         @"^(?<pad>\s*)Page\s+(?<cur>\d+)\s*/\s*(?<tot>\d+)(?<tail>\s*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     private static readonly Regex SaleTagRegex = new(
         @"\((\d+)%\s*OFF\)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     private static readonly Regex PriceAndSaleSuffixRegex = new(
         @"^(?<name>.+?)(?<gap>\s{2,})(?<tail>(?:<color=[^>\r\n]{1,32}>)?(?:(?:\$\d+|\d+\$)(?:/\d+\s*PC)?|\d+\s*PC|Maxed!)(?:</color>)?(?:\s*\(\d+%\s*OFF\))?)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, RxTimeout);
+        RegexOptions.IgnoreCase, RxTimeout);
 
     /// <summary>
     /// Rewrites an InteractiveTerminalAPI rendered screen string into CJK-aligned localized text.

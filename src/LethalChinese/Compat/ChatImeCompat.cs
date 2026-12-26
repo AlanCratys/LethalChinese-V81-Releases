@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using HarmonyLib;
+using LethalChinese.Config;
 using LethalChinese.Fonts;
 using LethalChinese.UI;
 using TMPro;
@@ -21,12 +22,69 @@ internal static class ChatImeCompat
     private static bool _eventComposing;
     private static int _lastComposingFrame = -100;
 
+    private static bool _fontUpdateGuardInstalled;
+
     public static void Install(Harmony harmony)
     {
         TryPatch(harmony, typeof(HUDManager).GetMethod("EnableChat_performed", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), postfix: nameof(EnableChatPostfix));
         TryPatch(harmony, typeof(HUDManager).GetMethod("SubmitChat_performed", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), prefix: nameof(SubmitChatPrefix));
         TryPatch(harmony, typeof(Terminal).GetMethod("OnSubmit", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), prefix: nameof(TerminalSubmitPrefix));
         TryPatch(harmony, typeof(TMP_InputField).GetMethod("KeyPressed", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), prefix: nameof(TmpInputKeyPressedPrefix));
+        EnsureLateCompatHooks(harmony);
+    }
+
+    /// <summary>
+    /// Safe idempotent hook for late-loaded chat submit replacement mods (e.g. rectorado-FontUpdate,
+    /// which short-circuits HUDManager.SubmitChat_performed and routes Enter through chatTextField.onSubmit).
+    /// </summary>
+    public static void EnsureLateCompatHooks(Harmony harmony)
+    {
+        if (_fontUpdateGuardInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+            return;
+
+        try
+        {
+            MethodInfo? target = null;
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int i = 0; i < assemblies.Length; i++)
+            {
+                if (!string.Equals(assemblies[i].GetName().Name, "FontUpdate", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var patchType = assemblies[i].GetType("HUDManagerPatch", throwOnError: false);
+                target = patchType?.GetMethod(
+                    "OnSubmitChat",
+                    BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(string) },
+                    null);
+                if (target != null)
+                    break;
+            }
+
+            if (target == null)
+                return;
+
+            var pre = new HarmonyMethod(typeof(ChatImeCompat), nameof(FontUpdateOnSubmitChatPrefix))
+            {
+                priority = Priority.First
+            };
+            harmony.Patch(target, prefix: pre);
+            _fontUpdateGuardInstalled = true;
+            Plugin.Log.LogInfo("[ChatIME] Installed rectorado-FontUpdate OnSubmitChat IME guard.");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[ChatIME] Skipped FontUpdate OnSubmitChat guard: {ex.Message}");
+        }
+    }
+
+    private static bool FontUpdateOnSubmitChatPrefix()
+    {
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+            return true;
+
+        return !IsImeComposingOrJustCommitted();
     }
 
     public static void Shutdown()

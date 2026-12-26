@@ -38,10 +38,27 @@ def unique_pairs(pairs):
     for key, value in pairs:
         if key in data:
             raise ValueError(f"Duplicate key: {key!r}")
-        if not isinstance(value, str):
-            raise ValueError(f"Expected string for {key!r}")
+        if not isinstance(value, (str, dict)):
+            raise ValueError(f"Expected string or scoped object for {key!r}")
         data[key] = value
     return data
+
+
+def flatten_locale_json(obj):
+    flat = {}
+    for key, value in obj.items():
+        if isinstance(value, dict):
+            for sk, sv in value.items():
+                if not isinstance(sv, str):
+                    raise ValueError(f"Expected string for {key}.{sk!r}")
+                if sk in flat:
+                    raise ValueError(f"Duplicate scoped key across blocks: {sk!r}")
+                flat[sk] = sv
+        else:
+            if key in flat:
+                raise ValueError(f"Duplicate key: {key!r}")
+            flat[key] = value
+    return flat
 
 
 def normalize(text):
@@ -72,7 +89,8 @@ def inventory(folder, include_mods=False):
         rel_name = str(path.relative_to(folder)).replace("\\", "/")
         text = path.read_text(encoding="utf-8-sig")
         if path.suffix == ".json":
-            keys = json.loads(text, object_pairs_hook=unique_pairs)
+            raw_obj = json.loads(text, object_pairs_hook=unique_pairs)
+            keys = flatten_locale_json(raw_obj)
             files[rel_name] = set(keys)
             if path.name == "control-actions.json":
                 actions.update(keys)

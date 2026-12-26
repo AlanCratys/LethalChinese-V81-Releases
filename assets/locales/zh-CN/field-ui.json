@@ -13,6 +13,7 @@
   "EnableHudLayoutAdjust": "调整界面布局",
   "EnableLethalConfigTranslation": "翻译模组配置",
   "EnableModCompat": "兼容其他模组",
+  "EnableModpackCompat": "加载整合包扩展汉化",
   "EnableNativeKeycapTypography": "使用原版键帽样式",
   "EnablePlayerNameCompat": "兼容玩家名称",
   "EnableWeatheredTextures": "使用做旧中文贴图",

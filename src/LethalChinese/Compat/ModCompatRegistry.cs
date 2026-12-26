@@ -1,34 +1,18 @@
 using System;
 using System.Collections.Generic;
 using BepInEx.Bootstrap;
-using HarmonyLib;
 using LethalChinese.Localization;
 
 namespace LethalChinese.Compat;
 
 /// <summary>
-/// Pluggable contract for third-party mod compatibility modules.
-/// Modules only activate when their target mod GUID/assembly is present.
+/// Probes BepInEx Chainloader and loaded AppDomain assemblies to activate only the
+/// modular locale packs and scoped blocks for mods actually installed.
 /// </summary>
-internal interface IModCompatModule
-{
-    string ModuleId { get; }
-    bool IsApplicable();
-    void InstallStartup(Harmony harmony);
-    void InstallInGame(Harmony harmony);
-}
-
 internal static class ModCompatRegistry
 {
-    private static readonly List<IModCompatModule> Modules = new();
     private static int _lastPluginInfoCount = -1;
     private static int _lastAssemblyCount = -1;
-
-    public static void Register(IModCompatModule module)
-    {
-        if (module != null)
-            Modules.Add(module);
-    }
 
     /// <summary>
     /// Probes BepInEx Chainloader and loaded AppDomain assemblies to activate only the
@@ -95,40 +79,6 @@ internal static class ModCompatRegistry
             Plugin.Log.LogInfo($"[ModCompat] Late-loaded mod packs activated: {ModLocaleRegistry.DescribeActivePacks()}. Reloading locales.");
             LocalizationEngine.Reload();
             LocalizationEngine.RefreshAllSceneTexts();
-        }
-    }
-
-    public static void InstallStartupModules(Harmony harmony)
-    {
-        for (int i = 0; i < Modules.Count; i++)
-        {
-            var m = Modules[i];
-            try
-            {
-                if (m.IsApplicable())
-                    m.InstallStartup(harmony);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[ModCompat] Startup module '{m.ModuleId}' failed: {ex.Message}");
-            }
-        }
-    }
-
-    public static void InstallInGameModules(Harmony harmony)
-    {
-        for (int i = 0; i < Modules.Count; i++)
-        {
-            var m = Modules[i];
-            try
-            {
-                if (m.IsApplicable())
-                    m.InstallInGame(harmony);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[ModCompat] In-game module '{m.ModuleId}' failed: {ex.Message}");
-            }
         }
     }
 }

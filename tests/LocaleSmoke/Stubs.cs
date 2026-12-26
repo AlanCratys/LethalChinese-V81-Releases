@@ -3,10 +3,13 @@ namespace LethalChinese.Config
 {
     enum MoonNameStyle { Both, ChineseOnly }
     class Setting { public MoonNameStyle Value { get; set; } }
+    class BoolSetting { public bool Value { get; set; } = true; }
 
     static class LethalChineseConfig
     {
         public static Setting MoonStyle = new();
+        public static BoolSetting EnableModpackCompat = new() { Value = true };
+        public static BoolSetting EnableLethalConfigTranslation = new();
         public static bool IsTraditional;
         public static event Action? OnLanguageChanged;
         public static void Change() => OnLanguageChanged?.Invoke();

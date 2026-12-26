@@ -40,7 +40,7 @@ internal static class DisplayWidthUtil
             return false;
 
         char next = text[ltIndex + 1];
-        if (!((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '/'))
+        if (!((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '/' || next == '#'))
             return false;
 
         int maxEnd = Math.Min(text.Length - 1, ltIndex + 48);
@@ -73,6 +73,12 @@ internal static class DisplayWidthUtil
             if (c == '<' && TryMatchRichTextTag(text, i, out int gt))
             {
                 i = gt;
+                continue;
+            }
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                width += 2;
+                i++;
                 continue;
             }
             width += CharWidth(c);

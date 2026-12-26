@@ -31,7 +31,7 @@ internal static class InteractiveTerminalCompat
 
     public static void EnsureInstalled(Harmony harmony)
     {
-        if (_attempted || !LethalChineseConfig.EnableModCompat.Value)
+        if (_attempted || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
             return;
 
         _attempted = true;
@@ -66,7 +66,7 @@ internal static class InteractiveTerminalCompat
 
     private static void ManagerUpdatePostfix(object? __instance)
     {
-        if (Plugin.IsShuttingDown || __instance == null || _terminalRefField == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || _terminalRefField == null)
             return;
 
         try

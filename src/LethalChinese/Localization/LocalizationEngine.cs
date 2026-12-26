@@ -113,20 +113,23 @@ internal static class LocalizationEngine
             for (int i = 0; i < ModLocaleRegistry.KnownPacks.Length; i++)
             {
                 var pack = ModLocaleRegistry.KnownPacks[i];
+                if (string.IsNullOrEmpty(pack.RelativeFileName))
+                    continue;
                 if (!ModLocaleRegistry.IsPackActive(pack.PackId))
                     continue;
 
-                string packPath = Path.Combine(modsDir, pack.RelativeFileName);
+                string packPath = Path.Combine(modsDir, pack.RelativeFileName!);
                 if (File.Exists(packPath))
                 {
-                    LoadSimpleJsonDictionary(packPath, exactStaging);
+                    LoadSimpleJsonDictionary(packPath, exactStaging, honorScopes: true);
                     loadedModPacks++;
                 }
             }
         }
 
         // 3. In Traditional Chinese mode: convert master entries once at load time (zero hot-path cost)
-        //    then apply curated zh-TW delta overrides so hand-tuned regional variants remain exact.
+        //    then apply curated zh-TW delta overrides ONLY for keys/rules currently loaded so
+        //    unloaded modpack packs never leak back into Traditional Chinese mode.
         if (traditional)
         {
             ConvertDictionaryValuesToTraditional(exactStaging);
@@ -137,11 +140,17 @@ internal static class LocalizationEngine
                 var (pat, rep) = lineRegexes[i];
                 lineRegexes[i] = (pat, ChineseVariantConverter.ToTraditional(rep));
             }
+            for (int i = 0; i < multilineRegexes.Count; i++)
+            {
+                var (rx, rep) = multilineRegexes[i];
+                multilineRegexes[i] = (rx, ChineseVariantConverter.ToTraditional(rep));
+            }
 
             if (Directory.Exists(twDir))
             {
-                // Delta overlays in zh-TW/ (overrides.json, control-actions.json, regex-overrides.cfg, or legacy full files)
-                LoadDirectoryInto(twDir, exactStaging, actions, lineRegexes, multilineRegexes, overrideRegexByPattern: true);
+                // Delta overlays in zh-TW/ (overrides.json, control-actions.json, regex-overrides.cfg)
+                LoadDirectoryInto(twDir, exactStaging, actions, lineRegexes, multilineRegexes,
+                    overrideRegexByPattern: true, onlyExistingKeys: true);
             }
         }
 
@@ -196,7 +205,8 @@ internal static class LocalizationEngine
         Plugin.Log.LogInfo(
             $"[Locale] Loaded {_loadedVariant}: {ExactCount} exact ({caseOverrides.Count} case-specific), " +
             $"{router.TotalRules} line regex ({router.IndexedRules} indexed), {multilineRegexes.Count} multiline regex, " +
-            $"{actions.Count} actions, packs={ModLocaleRegistry.DescribeActivePacks()} ({loadedModPacks}), custom={customLoaded}.");
+            $"{actions.Count} actions, modpack={(ModLocaleRegistry.IsModpackCompatEnabled ? "on" : "off")}, " +
+            $"packs={ModLocaleRegistry.DescribeActivePacks()} ({loadedModPacks}), custom={customLoaded}.");
     }
 
     /// <summary>
@@ -215,7 +225,8 @@ internal static class LocalizationEngine
         Dictionary<string, string> actions,
         List<(string Pattern, string Replacement)> lineRegexes,
         List<(Regex, string)> multilineRegexes,
-        bool overrideRegexByPattern = false)
+        bool overrideRegexByPattern = false,
+        bool onlyExistingKeys = false)
     {
         if (!Directory.Exists(dir))
             return;
@@ -225,15 +236,16 @@ internal static class LocalizationEngine
         foreach (var jf in jsonFiles)
         {
             if (Path.GetFileName(jf).Equals("control-actions.json", StringComparison.OrdinalIgnoreCase))
-                LoadSimpleJsonDictionary(jf, actions);
+                LoadSimpleJsonDictionary(jf, actions, honorScopes: !onlyExistingKeys, onlyExistingKeys: onlyExistingKeys);
             else
-                LoadSimpleJsonDictionary(jf, exact);
+                LoadSimpleJsonDictionary(jf, exact, honorScopes: !onlyExistingKeys, onlyExistingKeys: onlyExistingKeys);
         }
 
         var cfgFiles = Directory.GetFiles(dir, "*.cfg");
         Array.Sort(cfgFiles, StringComparer.OrdinalIgnoreCase);
         foreach (var cfg in cfgFiles)
-            LoadCfgFile(cfg, exact, lineRegexes, multilineRegexes, overrideRegexByPattern);
+            LoadCfgFile(cfg, exact, lineRegexes, multilineRegexes, overrideRegexByPattern,
+                honorScopes: !onlyExistingKeys, onlyExistingKeys: onlyExistingKeys);
     }
 
     private static int LoadCustomDirectory(
@@ -287,10 +299,38 @@ internal static class LocalizationEngine
             Array.Sort(cfgFiles, StringComparer.OrdinalIgnoreCase);
             foreach (var cfg in cfgFiles)
             {
-                int before = exact.Count + lineRegexes.Count + multilineRegexes.Count;
-                LoadCfgFile(cfg, exact, lineRegexes, multilineRegexes, overrideRegexByPattern: true);
-                int delta = (exact.Count + lineRegexes.Count + multilineRegexes.Count) - before;
-                if (delta > 0) count += delta;
+                var tempLineRx = new List<(string Pattern, string Replacement)>();
+                var tempMultiRx = new List<(Regex Pattern, string Replacement)>();
+                var tempCfgExact = new Dictionary<string, string>(StringComparer.Ordinal);
+                LoadCfgFile(cfg, tempCfgExact, tempLineRx, tempMultiRx, overrideRegexByPattern: true, honorScopes: false);
+
+                if (convertToTraditional)
+                {
+                    ConvertDictionaryValuesToTraditional(tempCfgExact);
+                    for (int i = 0; i < tempLineRx.Count; i++)
+                        tempLineRx[i] = (tempLineRx[i].Pattern, ChineseVariantConverter.ToTraditional(tempLineRx[i].Replacement));
+                    for (int i = 0; i < tempMultiRx.Count; i++)
+                        tempMultiRx[i] = (tempMultiRx[i].Pattern, ChineseVariantConverter.ToTraditional(tempMultiRx[i].Replacement));
+                }
+
+                foreach (var kv in tempCfgExact)
+                {
+                    if (!string.IsNullOrEmpty(kv.Value))
+                    {
+                        exact[kv.Key] = kv.Value;
+                        count++;
+                    }
+                }
+                for (int i = 0; i < tempLineRx.Count; i++)
+                {
+                    UpsertLineRegex(lineRegexes, tempLineRx[i].Pattern, tempLineRx[i].Replacement, overrideExisting: true);
+                    count++;
+                }
+                for (int i = 0; i < tempMultiRx.Count; i++)
+                {
+                    UpsertMultilineRegex(multilineRegexes, tempMultiRx[i].Pattern.ToString(), tempMultiRx[i].Pattern, tempMultiRx[i].Replacement, overrideExisting: true);
+                    count++;
+                }
             }
         }
         catch (Exception ex)
@@ -511,8 +551,9 @@ internal static class LocalizationEngine
         // 2. Fallback: translate line by line while preserving line endings and indentation
         var lines = raw.Split('\n');
         bool changed = false;
-        bool emoteStore = raw.Contains("[TooManyEmotes]") && (raw.Contains("\nStore\n") || raw.Contains("\nStore\r\n"));
-        bool emoteReceipt = !emoteStore && raw.Contains("\n> [") && EmoteLabels.IsReceipt(raw);
+        bool tmeActive = ModLocaleRegistry.IsTooManyEmotesActive;
+        bool emoteStore = tmeActive && raw.Contains("[TooManyEmotes]") && (raw.Contains("\nStore\n") || raw.Contains("\nStore\r\n"));
+        bool emoteReceipt = tmeActive && !emoteStore && raw.Contains("\n> [") && EmoteLabels.IsReceipt(raw);
 
         for (int i = 0; i < lines.Length; i++)
         {
@@ -882,12 +923,28 @@ internal static class LocalizationEngine
         Dictionary<string, string> exact,
         List<(string Pattern, string Replacement)> lineRegexes,
         List<(Regex, string)> multilineRegexes,
-        bool overrideRegexByPattern)
+        bool overrideRegexByPattern,
+        bool honorScopes = true,
+        bool onlyExistingKeys = false)
     {
+        bool scopeActive = true;
         foreach (var rawLine in File.ReadLines(path, Encoding.UTF8))
         {
             string line = rawLine.Trim();
-            if (line.Length == 0 || line[0] == '#' || line.StartsWith("//", StringComparison.Ordinal))
+            if (line.Length == 0)
+                continue;
+
+            if (line[0] == '#')
+            {
+                if (honorScopes && line.StartsWith("# @scope:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string scope = line.Substring("# @scope:".Length).Trim();
+                    scopeActive = ModLocaleRegistry.IsScopeActive(scope);
+                }
+                continue;
+            }
+
+            if (!scopeActive || line.StartsWith("//", StringComparison.Ordinal))
                 continue;
 
             int eq = FindUnescapedEquals(line);
@@ -903,6 +960,8 @@ internal static class LocalizationEngine
                 {
                     string pat = StripOuterQuotes(key.Substring(3));
                     if (IsKnownSlowRegexPattern(pat))
+                        continue;
+                    if (onlyExistingKeys && !HasMultilineRegex(multilineRegexes, pat))
                         continue;
                     var rx = new Regex(pat, RegexOptions.IgnoreCase | RegexOptions.Singleline, RegexTimeout);
                     UpsertMultilineRegex(multilineRegexes, pat, rx, val, overrideRegexByPattern);
@@ -921,11 +980,15 @@ internal static class LocalizationEngine
                         continue;
                     if (pat.IndexOf('\n') >= 0 || pat.IndexOf("\\n", StringComparison.Ordinal) >= 0)
                     {
+                        if (onlyExistingKeys && !HasMultilineRegex(multilineRegexes, pat))
+                            continue;
                         var rx = new Regex(pat, RegexOptions.IgnoreCase, RegexTimeout);
                         UpsertMultilineRegex(multilineRegexes, pat, rx, val, overrideRegexByPattern);
                     }
                     else
                     {
+                        if (onlyExistingKeys && !HasLineRegex(lineRegexes, pat))
+                            continue;
                         UpsertLineRegex(lineRegexes, pat, val, overrideRegexByPattern);
                     }
                 }
@@ -936,9 +999,27 @@ internal static class LocalizationEngine
             }
             else
             {
+                if (onlyExistingKeys && !exact.ContainsKey(key))
+                    continue;
                 exact[key] = val;
             }
         }
+    }
+
+    private static bool HasLineRegex(List<(string Pattern, string Replacement)> list, string pat)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (string.Equals(list[i].Pattern, pat, StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
+    private static bool HasMultilineRegex(List<(Regex Pattern, string Replacement)> list, string pat)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (string.Equals(list[i].Pattern.ToString(), pat, StringComparison.Ordinal))
+                return true;
+        return false;
     }
 
     private static void UpsertLineRegex(List<(string Pattern, string Replacement)> list, string pat, string val, bool overrideExisting)
@@ -1014,9 +1095,15 @@ internal static class LocalizationEngine
     }
 
     /// <summary>
-    /// Minimal zero-dependency parser for flat UTF-8 JSON string-to-string objects.
+    /// Minimal zero-dependency streaming parser supporting both flat UTF-8 JSON objects
+    /// ({ "src": "dst" }) and scoped two-level objects ({ "scope": { "src": "dst" } }).
+    /// Inactive scopes are skipped at raw char index with zero string allocations.
     /// </summary>
-    private static void LoadSimpleJsonDictionary(string path, Dictionary<string, string> target)
+    private static void LoadSimpleJsonDictionary(
+        string path,
+        Dictionary<string, string> target,
+        bool honorScopes = true,
+        bool onlyExistingKeys = false)
     {
         string content = File.ReadAllText(path, Encoding.UTF8);
         int i = 0;
@@ -1037,7 +1124,19 @@ internal static class LocalizationEngine
 
             i++; // skip ':'
             SkipWhitespace(content, ref i);
-            if (i >= len || content[i] != '"')
+            if (i >= len)
+                break;
+
+            if (content[i] == '{')
+            {
+                if (!honorScopes || ModLocaleRegistry.IsScopeActive(key))
+                    ReadFlatJsonObject(content, ref i, target, onlyExistingKeys);
+                else
+                    SkipJsonObject(content, ref i);
+                continue;
+            }
+
+            if (content[i] != '"')
                 continue;
 
             string val = ReadJsonString(content, ref i);
@@ -1045,7 +1144,102 @@ internal static class LocalizationEngine
             {
                 if (key.IndexOf('\r') >= 0)
                     key = NormalizeLineEndings(key);
-                target[key] = val;
+                if (!onlyExistingKeys || target.ContainsKey(key))
+                    target[key] = val;
+            }
+        }
+    }
+
+    private static void ReadFlatJsonObject(
+        string content,
+        ref int i,
+        Dictionary<string, string> target,
+        bool onlyExistingKeys)
+    {
+        int len = content.Length;
+        if (i >= len || content[i] != '{')
+            return;
+        i++; // skip '{'
+
+        while (i < len)
+        {
+            char c = content[i];
+            if (c == '}')
+            {
+                i++;
+                return;
+            }
+            if (c != '"')
+            {
+                i++;
+                continue;
+            }
+
+            string key = ReadJsonString(content, ref i);
+            SkipWhitespace(content, ref i);
+            if (i >= len || content[i] != ':')
+                continue;
+
+            i++; // skip ':'
+            SkipWhitespace(content, ref i);
+            if (i >= len)
+                return;
+
+            if (content[i] == '{')
+            {
+                SkipJsonObject(content, ref i);
+                continue;
+            }
+
+            if (content[i] != '"')
+                continue;
+
+            string val = ReadJsonString(content, ref i);
+            if (key.Length > 0)
+            {
+                if (key.IndexOf('\r') >= 0)
+                    key = NormalizeLineEndings(key);
+                if (!onlyExistingKeys || target.ContainsKey(key))
+                    target[key] = val;
+            }
+        }
+    }
+
+    private static void SkipJsonObject(string content, ref int i)
+    {
+        int len = content.Length;
+        if (i >= len || content[i] != '{')
+            return;
+
+        int depth = 0;
+        bool inString = false;
+        while (i < len)
+        {
+            char c = content[i++];
+            if (inString)
+            {
+                if (c == '\\')
+                {
+                    if (i < len) i++;
+                }
+                else if (c == '"')
+                {
+                    inString = false;
+                }
+            }
+            else if (c == '"')
+            {
+                inString = true;
+            }
+            else if (c == '{')
+            {
+                depth++;
+            }
+            else if (c == '}')
+            {
+                depth--;
+                if (depth <= 0)
+                    return;
             }
         }
     }

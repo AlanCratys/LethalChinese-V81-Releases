@@ -15,283 +15,283 @@ internal static class DynamicTranslator
     // --- Control Tips (e.g. "Access terminal : [E]", "Drop Flashlight : [G]", "[E] Sync emote") ---
     private static readonly Regex ActionKeySuffixRegex = new(
         @"^(.+?)\s*:\s*(\[[^\]]+\])(\s*\(Hold\))?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex KeyFirstActionRegex = new(
         @"^(\[[^\]]+\])\s+(.+?)(\s*\(Hold\))?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex DropThrowItemRegex = new(
         @"^(Drop|Throw)\s+(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex FireAmmoActionRegex = new(
         @"^Fire\s*(\([^)]+\)(?:\s*\([^)]+\))?)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ChangeSuitRegex = new(
         @"^Change\s*:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex CooldownRegex = new(
         @"^\[Cooldown:\s*(\d+(?:\.\d+)?)\s*sec\.?\]$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PlainCooldownRegex = new(
         @"^Cooldown(?:\s*:\s*|\s+)(\d+(?:\.\d+)?)\s*sec\.?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PickingLockRegex = new(
         @"^Picking lock:\s*(\d+(?:\.\d+)?)\s*sec(?:s|\(s\))?\.?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex BracketedStatusRegex = new(
         @"^\[(\s*)([^\]\r\n]+?)(\s*)\]$",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex AirFilterQualityRegex = new(
         @"Filter\s+quality:\s*(\d+(?:\.\d+)?%?)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LostOrCollectedScrapRegex = new(
         @"^(Lost|Collected)\s+(\d+(?:\.\d+)?%)\s+scrap$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ScrapCollectedGradeRegex = new(
         @"^Scrap\s+collected:\s*(.+?)\s*-\s*Grade\s+([A-Z+\-]+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex BodyCamPriceRegex = new(
         @"^Body\s+cam\s*(\$\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex KeyTokenNormalizeRegex = new(
         @"\[\s*(LMB|RMB|Scroll|R-trigger|L-trigger)\s*\]",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     // --- HUD / Scanner / End-Game / Ship Monitors ---
     private static readonly Regex ValueRegex = new(
         @"^VALUE:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex CauseOfDeathRegex = new(
         @"^Cause of death:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex DaysLeftRegex = new(
         @"^(\d+)\s+Days?\s+Left$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex BareDaysRegex = new(
         @"^(\d+)\s+Days?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex VotesRegex = new(
         @"^\((\d+\s*/\s*\d+)\s+Votes?\)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex SpectatingRegex = new(
         @"^(\(?)Spectating:\s*(.+?)(\)?)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PlayersLoadedRegex = new(
         @"^Players\s+loaded:\s*(\d+\s*/\s*\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex RandomSeedRegex = new(
         @"^Random\s+seed:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex SoldScrapRegex = new(
         @"^SOLD SCRAP:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiDayRegex = new(
         @"^DAY\s+(\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiQuotaRegex = new(
         @"^QUOTA\s+(\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiDaysWithoutDeathsRegex = new(
         @"^(\d+)\s+DAYS?\s+WITHOUT\s+DEATHS?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiPageOfRegex = new(
         @"^PAGE\s+(\d+)\s+OF\s+(\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiItemsCountRegex = new(
         @"^\((\d+)\s+ITEMS?\)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiPercentOffRegex = new(
         @"^(\d+%)\s+OFF\s+(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex GiSalesCountRegex = new(
         @"^(\d+)\s+SALES?(:)?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex HudMetricPrefixRegex = new(
         @"^(QUOTA|OVERTIME(?:\s+BONUS|\s+ESTIMATE)?)\s*:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     // --- LobbyControl dynamic notifications ---
     private static readonly Regex LobbyControlStructuredRequestRegex = new(
         @"^(?:Player|Client)\s+\{Name:\s*(.+?),\s*(?:SteamID|Endpoint):\s*[^,}]+,\s*ClientId:\s*(\d+)\}\s+requested a connection(\s+but queue was full!)?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlGenericRequestRegex = new(
         @"^(?:Player|Client)\s+(.+?)\s+requested a connection(\s+but queue was full!)?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlConnectingRegex = new(
         @"^Player\s+(.+?)\s+is now connecting$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlExpiredRegex = new(
         @"^Connection to\s+(.+?)\s+expired,\s*Disconnecting!$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlPlayersConnectingRegex = new(
         @"^(\d+)\s+Players?\s+Connecting!+$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlStillConnectingRegex = new(
         @"^there\s+(?:are|is)\s+(?:still\s+)?(\d+)\s+Players?\s+connecting!+$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlCompletedConnectionRegex = new(
         @"^(.+?)\s+completed the connection$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlPlayerDisconnectedRegex = new(
         @"^Player\s+(.+?)\s+has been disconnected$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlPlayersWaitingRegex = new(
         @"^(\d+)\s+Players?\s+are waiting in queue$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex LobbyControlTimeoutWarnRegex = new(
         @"^Lobby took (\d+)ms to load but the configured connectionTimeout is only (\d+)ms\s*!?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     // --- Hitmarker kill / damage notifications ("Killed Centipede", "Alice Killed Crawler", "Centipede -1 HP") ---
     private static readonly Regex HitmarkerLocalKillRegex = new(
         @"^Killed\s+(.+)$",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex HitmarkerPlayerKillRegex = new(
         @"^(.+?)\s+Killed\s+(.+)$",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex HitmarkerDamageRegex = new(
         @"^(.+?)\s+(-\d+\s*HP)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     // --- Ship Build Mode hints (vanilla + GeneralImprovements free-rotate / CCW modifiers) ---
     private static readonly Regex BuildModeMainRegex = new(
         @"^Confirm:\s*(\[[^\]]+\])\s*\|\s*Rotate:\s*(\[[^\]]+\])\s*\|\s*Store:\s*(\[[^\]]+\])$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex BuildModeFreeRotateRegex = new(
         @"^Free\s+Rotate:\s*Hold\s*(\[[^\]]+\])(?:\s*\|\s*CCW:\s*Hold\s*(\[[^\]]+\]))?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex BuildModeCcwOnlyRegex = new(
         @"^CCW:\s*Hold\s*(\[[^\]]+\])$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ModifierKeyTokenRegex = new(
         @"\[\s*(LeftAlt|RightAlt|LeftShift|RightShift|LeftCtrl|LeftControl|RightCtrl|RightControl|LMB|RMB|Scroll)\s*\]",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex MultiWhitespaceRegex = new(
         @"\s+",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex CompanyBuyingRegex = new(
         @"^The Company\s*//\s*Buying at\s*(\d+%?)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex WeightUnitRegex = new(
         @"^(\s*(?:<[^>]+>)*\s*\d+(?:\.\d+)?\s*)(lb|kg)(\s*(?:<[^>]+>)*\s*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PlanetLabelRegex = new(
         @"^(\s*)(ORBITING|CELESTIAL BODY|CELESTIAL_BODY|POPULATION|CONDITIONS|HISTORY|FAUNA|HAZARD LEVEL|RISK LEVEL|WEATHER|CURRENT TIME|ROUTING COST)\s*:\s*(.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ChatSystemSuffixRegex = new(
         @"^((?:<[^>]+>)*)(.+?)\s+(joined the ship\.|started the ship\.|disconnected\.|was left behind\.|was kicked\.|died\.)((?:<[^>]+>)*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ChatKickBanReasonRegex = new(
         @"^((?:<[^>]+>)*)(.+?)\s+was\s+(kicked|banned|baned)\s+for\s+(.+?)((?:<[^>]+>)*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex SaveDaysRegex = new(
         @"^Days:\s*(\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex SaveFileRegex = new(
         @"^File\s+(\d+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex ChallengeCollectedRegex = new(
         @"^(.+?)\s+Collected$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex EndRunDaysRegex = new(
         @"^Days on the job:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex EndRunScrapRegex = new(
         @"^Scrap value collected:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex EndRunDeathsRegex = new(
         @"^Deaths:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex EndRunStepsRegex = new(
         @"^Steps taken:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PenaltyCasualtiesRegex = new(
         @"^(\d+)\s+casualt(?:y|ies):\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PenaltyBodiesRecoveredRegex = new(
         @"^(\d+)\s+bod(?:y|ies)\s+recovered:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex PenaltyBodiesRecoveredParenRegex = new(
         @"^\((\d+)\s+bod(?:y|ies)\s+recovered\)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex TerminalScanInShipRegex = new(
         @"^There are (\d+) objects? in the ship,\s*totalling at (\$\d+)\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex TerminalScanOutsideShipRegex = new(
         @"^There are (\d+) objects? outside the ship,\s*totalling at an approximate value of (\$\d+)\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex TerminalItemsOnRouteRegex = new(
         @"^(\d+) purchased items? on route\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex TerminalWeekdayWordRegex = new(
         @"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex PenaltyTotalRegex = new(
         @"^Due to\s+(\d+)\s+casualties?,\s*your company credits have been penalized by\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     private static readonly Dictionary<string, string> DeathCauses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -537,7 +537,7 @@ internal static class DynamicTranslator
         ["Radiant"] = "满血"
     };
 
-    private static readonly Dictionary<string, string> WeatherWords = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> VanillaWeatherWords = new(StringComparer.OrdinalIgnoreCase)
     {
         ["None"] = "晴朗",
         ["Clear"] = "晴朗",
@@ -548,8 +548,47 @@ internal static class DynamicTranslator
         ["Flooded"] = "洪水",
         ["Eclipsed"] = "日食",
         ["DustClouds"] = "沙尘",
-        ["Dust Clouds"] = "沙尘"
+        ["Dust Clouds"] = "沙尘",
+        ["MeteorShower"] = "流星雨",
+        ["Meteor Shower"] = "流星雨"
     };
+
+    private static readonly Dictionary<string, string> ModdedWeatherWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // WeatherRegistry / WeatherTweaks / LethalElementsTheta modded weathers (active when EnableModpackCompat is on)
+        ["Heatwave"] = "热浪",
+        ["Solar Flare"] = "太阳耀斑",
+        ["SolarFlare"] = "太阳耀斑",
+        ["Snowfall"] = "降雪",
+        ["Blizzard"] = "暴风雪",
+        ["Toxic Smog"] = "毒雾",
+        ["ToxicSmog"] = "毒雾",
+        ["Blackout"] = "停电",
+        ["Cloudy"] = "多云",
+        ["Earthquakes"] = "地震",
+        ["Earthquake"] = "地震",
+        ["Forsaken"] = "遗弃之地",
+        ["Hallowed"] = "万圣异象",
+        ["Hurricane"] = "飓风",
+        ["MajoraMoon"] = "马祖拉之月",
+        ["Majora Moon"] = "马祖拉之月",
+        ["Majora Chaos"] = "马祖拉混沌",
+        ["Eclipsed Flare"] = "日食耀斑",
+        ["Aurora Borealis"] = "极光",
+        ["Windy"] = "狂风",
+        ["Uncertain"] = "未知变化",
+        ["Unknown"] = "未知"
+    };
+
+    private static readonly Regex VanillaWeatherTokenRegex = new(
+        @"\b(Meteor Shower|MeteorShower|Dust Clouds|DustClouds|Eclipsed|Flooded|Stormy|Rainy|Foggy|Clear|Mild|None)\b",
+        RegexOptions.IgnoreCase);
+
+    // Longest-first weather token matcher for combined / colored / progressing weather expressions
+    // (e.g. "<color=#FF0000>Eclipsed</color> + <color=#0088FF>Flooded</color>", "Foggy > None", "Stormy ?").
+    private static readonly Regex ModdedWeatherTokenRegex = new(
+        @"\b(Aurora Borealis|Eclipsed Flare|Majora Chaos|Meteor Shower|MeteorShower|Majora Moon|MajoraMoon|Dust Clouds|DustClouds|Solar Flare|SolarFlare|Toxic Smog|ToxicSmog|Earthquakes|Earthquake|Uncertain|Hurricane|Heatwave|Blizzard|Snowfall|Blackout|Eclipsed|Forsaken|Hallowed|Flooded|Unknown|Stormy|Cloudy|Rainy|Foggy|Windy|Clear|Mild|None)\b",
+        RegexOptions.IgnoreCase);
 
     private static readonly Dictionary<string, string> PlayerNoteTokens = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -759,15 +798,85 @@ internal static class DynamicTranslator
         return true;
     }
 
+    private static bool TryLookupWeatherRaw(string word, bool includeModded, out string cn)
+    {
+        if (VanillaWeatherWords.TryGetValue(word, out cn!))
+            return true;
+        if (includeModded && ModdedWeatherWords.TryGetValue(word, out cn!))
+            return true;
+        cn = word;
+        return false;
+    }
+
     public static bool TryTranslateWeatherWord(string word, out string translated)
     {
-        if (WeatherWords.TryGetValue(word.Trim(), out var cn))
+        if (TryLookupWeatherRaw(word.Trim(), ModLocaleRegistry.IsModpackCompatEnabled, out var cn))
         {
             translated = ChineseVariantConverter.ApplyVariant(cn);
             return true;
         }
         translated = word;
         return false;
+    }
+
+    /// <summary>
+    /// Translates single, combined ("Eclipsed + Flooded"), progressing ("Foggy > None"), uncertain ("Rainy ?"),
+    /// or rich-text-colored ("&lt;color=#...&gt;Stormy&lt;/color&gt;") weather expressions while leaving tags untouched.
+    /// Modded weather names only activate when EnableModpackCompat is enabled.
+    /// </summary>
+    public static string TranslateWeatherExpression(string raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+            return raw;
+
+        bool modpack = ModLocaleRegistry.IsModpackCompatEnabled;
+        if (TryLookupWeatherRaw(raw.Trim(), modpack, out var exact))
+            return ChineseVariantConverter.ApplyVariant(exact);
+
+        var rx = modpack ? ModdedWeatherTokenRegex : VanillaWeatherTokenRegex;
+
+        if (raw.IndexOf('<') < 0)
+        {
+            string replaced = rx.Replace(raw, m =>
+                TryLookupWeatherRaw(m.Value, modpack, out var cn) ? cn : m.Value);
+            return string.Equals(replaced, raw, StringComparison.Ordinal)
+                ? raw
+                : ChineseVariantConverter.ApplyVariant(replaced);
+        }
+
+        // Preserve TMP rich-text tags (<color=...>, </color>, etc.) verbatim and translate only text segments
+        var sb = new StringBuilder(raw.Length + 16);
+        int i = 0;
+        bool changed = false;
+        while (i < raw.Length)
+        {
+            int tagStart = raw.IndexOf('<', i);
+            int segEnd = tagStart < 0 ? raw.Length : tagStart;
+            if (segEnd > i)
+            {
+                string seg = raw.Substring(i, segEnd - i);
+                string rep = rx.Replace(seg, m =>
+                    TryLookupWeatherRaw(m.Value, modpack, out var cn) ? cn : m.Value);
+                if (!string.Equals(rep, seg, StringComparison.Ordinal))
+                    changed = true;
+                sb.Append(rep);
+            }
+
+            if (tagStart < 0)
+                break;
+
+            int tagEnd = raw.IndexOf('>', tagStart + 1);
+            if (tagEnd < 0)
+            {
+                sb.Append(raw, tagStart, raw.Length - tagStart);
+                break;
+            }
+
+            sb.Append(raw, tagStart, tagEnd - tagStart + 1);
+            i = tagEnd + 1;
+        }
+
+        return changed ? ChineseVariantConverter.ApplyVariant(sb.ToString()) : raw;
     }
 
 
@@ -1098,7 +1207,7 @@ internal static class DynamicTranslator
 
         if (labelKey.Equals("WEATHER", StringComparison.OrdinalIgnoreCase))
         {
-            return ApplyWithPreservedRichTags(val, inner => TryTranslateWeatherWord(inner, out var wCn) ? wCn : inner);
+            return TranslateWeatherExpression(val);
         }
 
         if (labelKey.Equals("HAZARD LEVEL", StringComparison.OrdinalIgnoreCase) ||
@@ -1184,10 +1293,10 @@ internal static class DynamicTranslator
         if (string.IsNullOrEmpty(raw) || !LocalizationEngine.ContainsAsciiLetter(raw))
             return raw;
 
-        if (BrutalCompanyTranslator.TryTranslateChat(raw, out var brutalChat))
+        if (ModLocaleRegistry.IsBcmActive && BrutalCompanyTranslator.TryTranslateChat(raw, out var brutalChat))
             return brutalChat;
 
-        if (LategameUpgradesTranslator.TryTranslateChat(raw, out var lguChat))
+        if (ModLocaleRegistry.IsLguActive && LategameUpgradesTranslator.TryTranslateChat(raw, out var lguChat))
             return lguChat;
 
         if (ModLocaleRegistry.IsEmergencyDiceActive && EmergencyDiceTranslator.TryTranslateChat(raw, out var edChat))
@@ -1322,11 +1431,11 @@ internal static class DynamicTranslator
     // Keep the target lookup exact so arbitrary mod names never enter the dynamic parser.
     private static readonly Regex AssignmentHud = new(
         @"\A(?:FIND THE \[([^\r\n]{1,256})\] MARKED 'ASSIGNMENT TARGET'|FIND AND KILL THE \[([^\r\n]{1,256})\]|FIND AND REPAIR THE BROKEN VALVE)( [0-9]{1,10}m)?\z",
-        RegexOptions.Compiled, TimeSpan.FromMilliseconds(50));
+        RegexOptions.None, TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex HuntProgress = new(
         @"\A(\([0-9]{1,6}/[0-9]{1,6}\)) <color=purple>TARGETS TERMINATED</color>\z",
-        RegexOptions.Compiled, TimeSpan.FromMilliseconds(50));
+        RegexOptions.None, TimeSpan.FromMilliseconds(50));
 
     private static string TargetName(string key) =>
         LocalizationEngine.TryTranslateFastExact(key, out var label) ? label : key;
@@ -1400,7 +1509,8 @@ internal static class DynamicTranslator
             }
         }
 
-        if (trimmed.Length >= 20 && (trimmed[0] == 'F' || trimmed[0] == 'Y' || trimmed[0] == '<' || trimmed[0] == '(')
+        if (ModLocaleRegistry.IsHuntdownOrAssignmentsActive &&
+            trimmed.Length >= 20 && (trimmed[0] == 'F' || trimmed[0] == 'Y' || trimmed[0] == '<' || trimmed[0] == '(')
             && TryTranslateMission(trimmed, out result))
             return true;
 

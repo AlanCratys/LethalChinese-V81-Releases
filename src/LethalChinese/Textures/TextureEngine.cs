@@ -79,6 +79,108 @@ internal static class TextureEngine
     private static readonly List<Renderer> HierarchyRenderersScratch = new();
     private static readonly List<Material> SharedMaterialsScratch = new();
 
+    internal readonly struct TexturePatchSpec
+    {
+        public readonly string PatchFile;
+        // Top-down normalized [0..1] sub-rectangle inside the source atlas (resolution-independent).
+        public readonly float NormX;
+        public readonly float NormY;
+        public readonly float NormW;
+        public readonly float NormH;
+
+        public TexturePatchSpec(string patchFile, float normX, float normY, float normW, float normH)
+        {
+            PatchFile = patchFile;
+            NormX = normX;
+            NormY = normY;
+            NormW = normW;
+            NormH = normH;
+        }
+    }
+
+    private static readonly Dictionary<string, TexturePatchSpec[]> PatchedTextureMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CompanyCruiserCombined4DiffuseDirtyV2"] = new[]
+        {
+            new TexturePatchSpec("CruiserIntactDoorsPatch.png", 0f / 4096f, 3072f / 4096f, 1024f / 4096f, 640f / 4096f),
+            new TexturePatchSpec("CruiserIntactCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)
+        },
+        ["CompanyCruiserCombined4Diffuse 1"] = new[]
+        {
+            new TexturePatchSpec("CruiserDestroyedDoorsPatch.png", 0f / 4096f, 3072f / 4096f, 1024f / 4096f, 640f / 4096f),
+            new TexturePatchSpec("CruiserDestroyedCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)
+        },
+        ["CoffeeMugTex"] = new[]
+        {
+            new TexturePatchSpec("CoffeeMug1Patch.png", 62f / 1024f, 706f / 1024f, 208f / 1024f, 198f / 1024f)
+        },
+        ["CoffeeMugTex 2"] = new[]
+        {
+            new TexturePatchSpec("CoffeeMugMorningPatch.png", 28f / 1024f, 684f / 1024f, 296f / 1024f, 262f / 1024f)
+        },
+        ["PillBottleTextureB"] = new[]
+        {
+            new TexturePatchSpec("PillBottleLabelPatch.png", 834f / 1024f, 30f / 1024f, 190f / 1024f, 278f / 1024f),
+            new TexturePatchSpec("PillBottleSeamPatch.png", 254f / 1024f, 440f / 1024f, 22f / 1024f, 122f / 1024f)
+        },
+        ["ElevatorControlPanelTex"] = new[]
+        {
+            new TexturePatchSpec("ElevatorPanelTopMidPatch.png", 422f / 1024f, 61f / 1024f, 23f / 1024f, 102f / 1024f),
+            new TexturePatchSpec("ElevatorPanelTopRightPatch.png", 720f / 1024f, 68f / 1024f, 23f / 1024f, 105f / 1024f),
+            new TexturePatchSpec("ElevatorPanelMidRightPatch.png", 654f / 1024f, 254f / 1024f, 24f / 1024f, 107f / 1024f),
+            new TexturePatchSpec("ElevatorPanelBotMidPatch.png", 452f / 1024f, 848f / 1024f, 24f / 1024f, 104f / 1024f)
+        },
+        ["BalloonsTex"] = new[]
+        {
+            new TexturePatchSpec("BalloonsLeftPatch.png", 638f / 2048f, 1176f / 2048f, 172f / 2048f, 128f / 2048f),
+            new TexturePatchSpec("BalloonsRightPatch.png", 926f / 2048f, 1168f / 2048f, 128f / 2048f, 128f / 2048f)
+        },
+        ["HairdryerTex"] = new[]
+        {
+            new TexturePatchSpec("HairdryerSwitchPatch.png", 670f / 1024f, 248f / 1024f, 54f / 1024f, 96f / 1024f)
+        },
+        ["DrillPumpTex"] = new[]
+        {
+            new TexturePatchSpec("DrillPumpPatch.png", 316f / 1024f, 738f / 1024f, 264f / 1024f, 138f / 1024f)
+        },
+        ["GiantDrillTex"] = new[]
+        {
+            new TexturePatchSpec("GiantDrillGraffitiPatch.png", 1028f / 2048f, 598f / 2048f, 86f / 2048f, 66f / 2048f),
+            new TexturePatchSpec("GiantDrillBatteryPatch.png", 1070f / 2048f, 834f / 2048f, 134f / 2048f, 228f / 2048f)
+        },
+        ["StunGrenadeTex"] = new[]
+        {
+            new TexturePatchSpec("StunGrenadeMainPatch.png", 334f / 1024f, 266f / 1024f, 69f / 1024f, 228f / 1024f),
+            new TexturePatchSpec("StunGrenadeSmallPatch.png", 708f / 1024f, 532f / 1024f, 66f / 1024f, 62f / 1024f),
+            new TexturePatchSpec("StunGrenadeBotPatch.png", 172f / 1024f, 880f / 1024f, 50f / 1024f, 82f / 1024f)
+        },
+        ["TelevisionTex"] = new[]
+        {
+            new TexturePatchSpec("TelevisionLabelPatch.png", 122f / 1024f, 988f / 1024f, 132f / 1024f, 30f / 1024f)
+        },
+        ["MicrowaveTexLG"] = new[]
+        {
+            new TexturePatchSpec("MicrowavePlatePatch.png", 92f / 2048f, 1628f / 2048f, 326f / 2048f, 328f / 2048f)
+        },
+        ["MiscBathroomTex"] = new[]
+        {
+            new TexturePatchSpec("BathroomSoapPatch.png", 166f / 2048f, 518f / 2048f, 78f / 2048f, 76f / 2048f),
+            new TexturePatchSpec("BathroomToothpaste1Patch.png", 762f / 2048f, 494f / 2048f, 108f / 2048f, 102f / 2048f),
+            new TexturePatchSpec("BathroomToothpaste2Patch.png", 1498f / 2048f, 832f / 2048f, 118f / 2048f, 104f / 2048f),
+            new TexturePatchSpec("BathroomDisinfectant1Patch.png", 584f / 2048f, 494f / 2048f, 55f / 2048f, 37f / 2048f),
+            new TexturePatchSpec("BathroomDisinfectant2Patch.png", 1039f / 2048f, 367f / 2048f, 67f / 2048f, 38f / 2048f),
+            new TexturePatchSpec("BathroomDisinfectant3Patch.png", 1329f / 2048f, 1078f / 2048f, 76f / 2048f, 48f / 2048f),
+            new TexturePatchSpec("BathroomDisinfectant4Patch.png", 1537f / 2048f, 1607f / 2048f, 83f / 2048f, 49f / 2048f)
+        }
+    };
+
+    private static readonly HashSet<string> CrispUncompressedTextures = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "WarningStickersLocalized.png",
+        "ContainerStickersLocalized.png",
+        "ModelNumberLocalized.png"
+    };
+
     private static readonly Dictionary<string, string> TextureMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["StopSignTex"] = "StopSign.png",
@@ -89,8 +191,17 @@ internal static class TextureEngine
         ["powerBoxTextures"] = "PowerBox.png",
         ["Manual1"] = "ClipboardManualPage1.png",
         ["Manual2"] = "ClipboardManualPage2.png",
+        ["manual2v2"] = "ClipboardManualPage2.png",
         ["Manual3"] = "ClipboardManualPage3.png",
+        ["manual3v2"] = "ClipboardManualPage3.png",
         ["Manual4"] = "ClipboardManualPage4.png",
+        ["manual4v2"] = "ClipboardManualPage4.png",
+        ["cruiserManual1"] = "CruiserManualPage1.png",
+        ["cruiserManual2"] = "CruiserManualPage2.png",
+        ["cruiserManual3"] = "CruiserManualPage3.png",
+        ["cruiserManual4"] = "CruiserManualPage4.png",
+        ["octoberCalendar"] = "OctoberCalendarLocalized.png",
+        ["CalendarMat"] = "OctoberCalendarLocalized.png",
         ["StickyNoteMaterial"] = "StickyNoteLocalized.png",
         ["StickyNoteTex"] = "StickyNoteLocalized.png",
         ["StickyNote"] = "StickyNoteLocalized.png",
@@ -114,7 +225,16 @@ internal static class TextureEngine
         ["WhoopieCushionTex"] = "WhoopieCushionTexLocalized.png",
         ["ChemicalBottle1"] = "ChemicalBottle1Localized.png",
         ["PlayerLevelStickers"] = "PlayerLevelStickersLocalized.png",
-        ["PlayerLevelStickers 1"] = "PlayerVipEmployeeStickerLocalized.png"
+        ["PlayerLevelStickers 1"] = "PlayerVipEmployeeStickerLocalized.png",
+        ["warningStickers"] = "WarningStickersLocalized.png",
+        ["WarningStickers"] = "WarningStickersLocalized.png",
+        ["containerStickers"] = "ContainerStickersLocalized.png",
+        ["BinStickers"] = "ContainerStickersLocalized.png",
+        ["modelnumber"] = "ModelNumberLocalized.png",
+        ["birthdaysprites"] = "BirthdaySpritesLocalized.png",
+        ["BirthdayTextures"] = "BirthdaySpritesLocalized.png",
+        ["Battery"] = "BatteryLocalized.png",
+        ["StorageBox1"] = "StorageBox1Localized.png"
     };
 
     private static MethodInfo? _hdValidateMaterial;
@@ -230,6 +350,13 @@ internal static class TextureEngine
         if (!CanRun() || !scene.IsValid() || !scene.isLoaded)
             return;
 
+        // Small cutscene scenes (ColdOpen1 / ColdOpen2) need Frame-1 texture replacement with zero English flash.
+        if (scene.name.StartsWith("ColdOpen", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyToSceneImmediate(scene);
+            return;
+        }
+
         // If a full-scene scan is already running/queued, let it cover everything; otherwise scan the newly loaded scene incrementally.
         if (_activeScanner != null)
         {
@@ -238,6 +365,16 @@ internal static class TextureEngine
         }
 
         StartBudgetedScan(specificScene: scene);
+    }
+
+    private static void ApplyToSceneImmediate(Scene scene)
+    {
+        var roots = scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i] != null)
+                ApplyToHierarchy(roots[i].transform, checkFireExitDoors: false);
+        }
     }
 
     private static void OnSceneUnloaded(Scene scene)
@@ -634,14 +771,18 @@ internal static class TextureEngine
             MaterialClones.Remove(matId);
         }
 
-        if (!TryMatchMaterialTexture(original, out string pngFile, out string targetProperty, out Texture? originalTex))
+        if (!TryMatchMaterialTexture(original, out string pngFile, out TexturePatchSpec[]? patchSpecs, out string targetProperty, out Texture? originalTex))
         {
             if (cacheUnchanged)
                 UnchangedMaterialIdsThisFrame.Add(matId);
             return original;
         }
 
-        bool isUncached = !LoadedTextures.ContainsKey(pngFile) && !FailedTextures.Contains(pngFile);
+        string cacheKey = patchSpecs != null
+            ? $"patch:{pngFile}:{originalTex?.width ?? 0}x{originalTex?.height ?? 0}"
+            : pngFile;
+
+        bool isUncached = !LoadedTextures.ContainsKey(cacheKey) && !FailedTextures.Contains(cacheKey);
         if (enforceDecodeQuota && isUncached)
         {
             int frame = Time.frameCount;
@@ -653,7 +794,9 @@ internal static class TextureEngine
             ConsumeDecodeQuota(frame);
         }
 
-        var localizedTex = LoadTextureAsset(pngFile, originalTex);
+        var localizedTex = patchSpecs != null
+            ? CompositePatchedTexture(cacheKey, originalTex, patchSpecs)
+            : LoadTextureAsset(pngFile, originalTex, allowCompression: !CrispUncompressedTextures.Contains(pngFile));
         if (localizedTex == null)
             return original;
 
@@ -668,24 +811,34 @@ internal static class TextureEngine
         else
             cloned.mainTexture = localizedTex;
 
-        // Clear any English emissive mask and enforce physically plausible matte HDRP roughness + zero glow.
-        if (cloned.HasProperty("_EmissiveColorMap") && cloned.GetTexture("_EmissiveColorMap") != null)
-            cloned.SetTexture("_EmissiveColorMap", null);
-        if (cloned.HasProperty("_Smoothness"))
-            cloned.SetFloat("_Smoothness", Mathf.Min(cloned.GetFloat("_Smoothness"), 0.25f));
-        if (cloned.HasProperty("_EmissiveColor"))
-            cloned.SetColor("_EmissiveColor", Color.black);
-        if (cloned.HasProperty("_EmissiveIntensity"))
-            cloned.SetFloat("_EmissiveIntensity", 0f);
+        // Preserve original metallic/roughness finish on partial-patched 3D vehicle paint;
+        // enforce matte paper/sign finish + zero glow on standalone replacement textures.
+        if (patchSpecs == null)
+        {
+            if (cloned.HasProperty("_EmissiveColorMap") && cloned.GetTexture("_EmissiveColorMap") != null)
+                cloned.SetTexture("_EmissiveColorMap", null);
+            if (cloned.HasProperty("_Smoothness"))
+                cloned.SetFloat("_Smoothness", Mathf.Min(cloned.GetFloat("_Smoothness"), 0.25f));
+            if (cloned.HasProperty("_EmissiveColor"))
+                cloned.SetColor("_EmissiveColor", Color.black);
+            if (cloned.HasProperty("_EmissiveIntensity"))
+                cloned.SetFloat("_EmissiveIntensity", 0f);
+        }
 
         UnchangedMaterialIdsThisFrame.Remove(matId);
         MaterialClones[matId] = new MaterialCloneState(original, cloned, localizedTex, targetProperty);
         return cloned;
     }
 
-    private static bool TryMatchMaterialTexture(Material mat, out string pngFile, out string targetProperty, out Texture? originalTex)
+    private static bool TryMatchMaterialTexture(
+        Material mat,
+        out string assetKey,
+        out TexturePatchSpec[]? patchSpecs,
+        out string targetProperty,
+        out Texture? originalTex)
     {
-        pngFile = string.Empty;
+        assetKey = string.Empty;
+        patchSpecs = null;
         targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
         originalTex = null;
 
@@ -693,12 +846,24 @@ internal static class TextureEngine
         if (mat.HasProperty("_BaseColorMap"))
         {
             var baseTex = mat.GetTexture("_BaseColorMap");
-            if (baseTex != null && TextureMap.TryGetValue(CleanAssetName(baseTex.name), out var hit))
+            if (baseTex != null)
             {
-                pngFile = hit;
-                targetProperty = "_BaseColorMap";
-                originalTex = baseTex;
-                return true;
+                string clean = CleanAssetName(baseTex.name);
+                if (PatchedTextureMap.TryGetValue(clean, out var patches))
+                {
+                    assetKey = clean;
+                    patchSpecs = patches;
+                    targetProperty = "_BaseColorMap";
+                    originalTex = baseTex;
+                    return true;
+                }
+                if (TextureMap.TryGetValue(clean, out var hit))
+                {
+                    assetKey = hit;
+                    targetProperty = "_BaseColorMap";
+                    originalTex = baseTex;
+                    return true;
+                }
             }
             originalTex = baseTex;
         }
@@ -706,12 +871,24 @@ internal static class TextureEngine
         if (mat.HasProperty("_MainTex"))
         {
             var mainTex = mat.GetTexture("_MainTex");
-            if (mainTex != null && TextureMap.TryGetValue(CleanAssetName(mainTex.name), out var hit))
+            if (mainTex != null)
             {
-                pngFile = hit;
-                targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
-                originalTex = mainTex;
-                return true;
+                string clean = CleanAssetName(mainTex.name);
+                if (PatchedTextureMap.TryGetValue(clean, out var patches))
+                {
+                    assetKey = clean;
+                    patchSpecs = patches;
+                    targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
+                    originalTex = mainTex;
+                    return true;
+                }
+                if (TextureMap.TryGetValue(clean, out var hit))
+                {
+                    assetKey = hit;
+                    targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
+                    originalTex = mainTex;
+                    return true;
+                }
             }
             originalTex ??= mainTex;
         }
@@ -722,20 +899,165 @@ internal static class TextureEngine
             var emTex = mat.GetTexture("_EmissiveColorMap");
             if (emTex != null && TextureMap.TryGetValue(CleanAssetName(emTex.name), out var hit))
             {
-                pngFile = hit;
+                assetKey = hit;
                 originalTex ??= emTex;
                 return true;
             }
         }
 
-        // Priority 3: Material name fallback (e.g. Manual1..Manual4, StickyNoteMaterial).
+        // Priority 3: Material name fallback (e.g. Manual1..Manual4, StickyNoteMaterial, CalendarMat).
         if (!string.IsNullOrEmpty(mat.name) && TextureMap.TryGetValue(CleanAssetName(mat.name), out var matHit))
         {
-            pngFile = matHit;
+            assetKey = matHit;
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Composites compact RGBA patch PNGs onto a GPU-copied clone of a large non-readable vanilla
+    /// diffuse atlas (e.g. 4096x4096 Company Cruiser), preserving exact sRGB color fidelity,
+    /// full resolution (including third-party downscaled resolutions like LethalSponge), and DXT1 VRAM footprint.
+    /// </summary>
+    private static Texture2D? CompositePatchedTexture(string cacheKey, Texture? originalTex, TexturePatchSpec[] specs)
+    {
+        if (LoadedTextures.TryGetValue(cacheKey, out var cached) && cached != null)
+            return cached;
+
+        if (FailedTextures.Contains(cacheKey) || originalTex == null || string.IsNullOrEmpty(_texturesDir))
+            return null;
+
+        int w = originalTex.width;
+        int h = originalTex.height;
+        if (w < 64 || h < 64)
+            return null;
+
+        RenderTexture? rt = null;
+        RenderTexture? prevActive = RenderTexture.active;
+        Texture2D? dst = null;
+        try
+        {
+            rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(originalTex, rt);
+
+            RenderTexture.active = rt;
+            dst = new Texture2D(w, h, TextureFormat.RGB24, mipChain: true, linear: false);
+            dst.ReadPixels(new Rect(0, 0, w, h), 0, 0, recalculateMipMaps: false);
+            RenderTexture.active = prevActive;
+            RenderTexture.ReleaseTemporary(rt);
+            rt = null;
+
+            int appliedPatches = 0;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var spec = specs[i];
+                string patchPath = Path.Combine(_texturesDir, spec.PatchFile);
+                if (!File.Exists(patchPath))
+                    continue;
+
+                Texture2D? patchTex = null;
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(patchPath);
+                    patchTex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false, linear: false);
+                    if (!patchTex.LoadImage(bytes, markNonReadable: false))
+                        continue;
+
+                    int px = Mathf.Clamp(Mathf.RoundToInt(spec.NormX * w), 0, w - 1);
+                    int pw = Mathf.Clamp(Mathf.RoundToInt(spec.NormW * w), 1, w - px);
+                    int ph = Mathf.Clamp(Mathf.RoundToInt(spec.NormH * h), 1, h);
+                    int pyBottom = Mathf.Clamp(h - Mathf.RoundToInt((spec.NormY + spec.NormH) * h), 0, h - ph);
+
+                    var basePixels = dst.GetPixels(px, pyBottom, pw, ph);
+                    if (pw == patchTex.width && ph == patchTex.height)
+                    {
+                        var patchPixels = patchTex.GetPixels();
+                        for (int idx = 0; idx < basePixels.Length; idx++)
+                        {
+                            Color src = patchPixels[idx];
+                            float a = src.a;
+                            if (a <= 0.002f) continue;
+                            if (a >= 0.998f)
+                            {
+                                basePixels[idx] = new Color(src.r, src.g, src.b, 1f);
+                            }
+                            else
+                            {
+                                Color bg = basePixels[idx];
+                                float inv = 1f - a;
+                                basePixels[idx] = new Color(
+                                    bg.r * inv + src.r * a,
+                                    bg.g * inv + src.g * a,
+                                    bg.b * inv + src.b * a,
+                                    1f);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        for (int y = 0; y < ph; y++)
+                        {
+                            float v = (y + 0.5f) / ph;
+                            int rowOff = y * pw;
+                            for (int x = 0; x < pw; x++)
+                            {
+                                Color src = patchTex.GetPixelBilinear((x + 0.5f) / pw, v);
+                                float a = src.a;
+                                if (a <= 0.002f) continue;
+                                int idx = rowOff + x;
+                                Color bg = basePixels[idx];
+                                float inv = 1f - a;
+                                basePixels[idx] = new Color(
+                                    bg.r * inv + src.r * a,
+                                    bg.g * inv + src.g * a,
+                                    bg.b * inv + src.b * a,
+                                    1f);
+                            }
+                        }
+                    }
+
+                    dst.SetPixels(px, pyBottom, pw, ph, basePixels);
+                    appliedPatches++;
+                }
+                finally
+                {
+                    SafeDestroy(patchTex);
+                }
+            }
+
+            if (appliedPatches == 0)
+            {
+                SafeDestroy(dst);
+                FailedTextures.Add(cacheKey);
+                return null;
+            }
+
+            dst.Apply(updateMipmaps: true, makeNoLongerReadable: false);
+            if (SystemInfo.SupportsTextureFormat(TextureFormat.DXT1) && (w % 4) == 0 && (h % 4) == 0)
+                dst.Compress(highQuality: false);
+            dst.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+
+            dst.name = "LethalChinese_Patched_" + CleanAssetName(originalTex.name);
+            dst.wrapMode = originalTex.wrapMode;
+            dst.filterMode = originalTex.filterMode;
+            dst.anisoLevel = originalTex.anisoLevel;
+            dst.mipMapBias = originalTex.mipMapBias;
+            dst.hideFlags = HideFlags.HideAndDontSave;
+
+            LoadedTextures[cacheKey] = dst;
+            Plugin.Log.LogInfo($"[Textures] Composited {appliedPatches} localized patch(es) onto '{originalTex.name}' ({w}x{h}).");
+            return dst;
+        }
+        catch (Exception ex)
+        {
+            RenderTexture.active = prevActive;
+            if (rt != null) RenderTexture.ReleaseTemporary(rt);
+            SafeDestroy(dst);
+            FailedTextures.Add(cacheKey);
+            Plugin.Log.LogWarning($"[Textures] Failed to composite patched texture '{cacheKey}': {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
     }
 
     private static string CleanAssetName(string? name)

@@ -84,10 +84,29 @@ internal static class TerminalFormatterCompat
 
     private static readonly Dictionary<string, string> WeatherTerms = new(StringComparer.Ordinal)
     {
+        ["Aurora Borealis"] = "极光",
+        ["Eclipsed Flare"] = "日食耀斑",
+        ["Majora Chaos"] = "马祖拉混沌",
         ["MeteorShower"] = "流星雨",
         ["Meteor Shower"] = "流星雨",
+        ["MajoraMoon"] = "马祖拉之月",
+        ["Majora Moon"] = "马祖拉之月",
         ["DustClouds"] = "沙尘",
         ["Dust Clouds"] = "沙尘",
+        ["Solar Flare"] = "太阳耀斑",
+        ["SolarFlare"] = "太阳耀斑",
+        ["Toxic Smog"] = "毒雾",
+        ["ToxicSmog"] = "毒雾",
+        ["Earthquakes"] = "地震",
+        ["Heatwave"] = "热浪",
+        ["Blizzard"] = "暴风雪",
+        ["Snowfall"] = "降雪",
+        ["Blackout"] = "停电",
+        ["Hurricane"] = "飓风",
+        ["Forsaken"] = "遗弃之地",
+        ["Hallowed"] = "万圣异象",
+        ["Cloudy"] = "多云",
+        ["Windy"] = "狂风",
         ["Foggy"] = "大雾",
         ["Stormy"] = "雷暴",
         ["Eclipsed"] = "日食",
@@ -195,15 +214,15 @@ internal static class TerminalFormatterCompat
 
     private static readonly Regex StoreDiscountSuffixRegex = new(
         @"^(?<name>.+?)\s+(?<discount>\(?-\d+%\)?)$",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex BuyAfterItemsRegex = new(
         @"^Your items? \((?<count>\d+)\s*x\s*(?<name>.+?)\) (?:is|are) on (?:its|their) way!$",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     private static readonly Regex UpperWordRegex = new(
         @"\b[A-Z]{3,}\b",
-        RegexOptions.Compiled);
+        RegexOptions.None);
 
     public static void EnsureInstalled(Harmony harmony)
     {
@@ -889,18 +908,7 @@ internal static class TerminalFormatterCompat
 
     private static string LocalizeWeatherValue(string value)
     {
-        if (string.Equals(value, "Clear", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "Mild", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "None", StringComparison.OrdinalIgnoreCase))
-            return "晴朗";
-
-        string result = value;
-        foreach (var pair in WeatherTerms)
-        {
-            if (result.IndexOf(pair.Key, StringComparison.OrdinalIgnoreCase) >= 0)
-                result = Regex.Replace(result, Regex.Escape(pair.Key), pair.Value, RegexOptions.IgnoreCase);
-        }
-        return result;
+        return DynamicTranslator.TranslateWeatherExpression(value);
     }
 
     // ---------------------------------------------------------------- Shared Helpers
@@ -1055,29 +1063,13 @@ internal static class TerminalFormatterCompat
         if (string.IsNullOrEmpty(s))
             return 0;
 
-        int width = 0;
         for (int i = 0; i < s.Length; i++)
         {
             char c = s[i];
-            if (c == '<' && i + 1 < s.Length && (char.IsLetter(s[i + 1]) || s[i + 1] == '/' || s[i + 1] == '#'))
-            {
-                int end = s.IndexOf('>', i + 1);
-                if (end >= 0)
-                {
-                    i = end;
-                    continue;
-                }
-            }
-            if (c == '\r' || c == '\n' || c == '\t') return -1;
-            if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
-            {
-                width += 2;
-                i++;
-                continue;
-            }
-            width += IsWideChar(c) ? 2 : 1;
+            if (c == '\r' || c == '\n' || c == '\t')
+                return -1;
         }
-        return width;
+        return DisplayWidthUtil.DisplayWidth(s);
     }
 
     public static string PadToDisplayWidth(string s, int targetWidth)
@@ -1086,21 +1078,5 @@ internal static class TerminalFormatterCompat
         if (current < 0 || current >= targetWidth)
             return s;
         return s + new string(' ', targetWidth - current);
-    }
-
-    private static bool IsWideChar(char c)
-    {
-        if (c < 0x1100) return false;
-        return c <= 0x115F
-            || (c >= 0x2E80 && c <= 0x303E)
-            || (c >= 0x3041 && c <= 0x33FF)
-            || (c >= 0x3400 && c <= 0x4DBF)
-            || (c >= 0x4E00 && c <= 0x9FFF)
-            || (c >= 0xA000 && c <= 0xA4CF)
-            || (c >= 0xAC00 && c <= 0xD7A3)
-            || (c >= 0xF900 && c <= 0xFAFF)
-            || (c >= 0xFE30 && c <= 0xFE6F)
-            || (c >= 0xFF00 && c <= 0xFF60)
-            || (c >= 0xFFE0 && c <= 0xFFE6);
     }
 }

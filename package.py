@@ -9,7 +9,7 @@ meta=json.loads((root/'thunderstore/manifest.json').read_text('utf-8-sig'))
 project={'AdvancedSpectator':'Code','LethalChinese':'src/LethalChinese','ShowLootOnPlanetFix':'.'}[meta['name']]
 run('dotnet','build',project,'-c','Release','-p:NuGetAudit=false')
 textures=json.loads((root/'texture-hashes.json').read_text('utf-8-sig'))
-assert len(textures)==35
+assert len(textures)==86
 texture_stage=root/'artifacts/textures'
 if texture_stage.exists():
     if texture_stage.is_symlink() or texture_stage.resolve()!=texture_stage: raise ValueError('Unsafe texture stage')
@@ -61,6 +61,10 @@ with zipfile.ZipFile(z) as f:
     m=json.loads(f.read('manifest.json').decode('utf-8-sig'))
     assert all(m[k]==v for k,v in meta.items()),m
     assert len(m['description'])<=250
+    desc_cf = m['description'].casefold()
+    for bad in ('单主源', '模块引擎', 'modular engine', '热重载', '体积骤降', '正则路由', '双代缓存', '纯反射'):
+        if bad in desc_cf:
+            raise ValueError(f'Technical jargon forbidden in player-facing manifest description: {bad!r}')
     assert struct.unpack('>II',f.read('icon.png')[16:24])==(256,256)
     names=f.namelist()
     assert len(names)==len(set(names))
@@ -71,7 +75,7 @@ with zipfile.ZipFile(z) as f:
     assert [p for p in names if p.lower().endswith(('.ttf','.ttc','.otf'))]==[runtime_font]
     assert hashlib.sha256(f.read(runtime_font)).hexdigest()==expected_font
     assert not any(p.lower().endswith(('.pdb','.log','chn-core.json','chn-regex.cfg')) for p in names)
-    assert len(textures)==35
+    assert len(textures)==86
     assert not any(p.startswith('Source/assets/textures/') for p in names)
     assert {p.removeprefix('BepInEx/plugins/LethalChinese/assets/textures/') for p in names
             if p.startswith('BepInEx/plugins/LethalChinese/assets/textures/') and p.lower().endswith(('.png', '.jpg'))}==set(textures)
@@ -84,7 +88,7 @@ with zipfile.ZipFile(z) as f:
     expected.update('BepInEx/plugins/LethalChinese/assets/textures/'+name for name in textures)
     locale_files = [
         *(f'assets/locales/zh-CN/{n}' for n in ('control-actions.json','core.json','field-messages.cfg','field-ui.json','lore-terminal.json','mod-compat.cfg','mod-ui.json','terminal.json','ui-extra.json')),
-        *(f'assets/locales/zh-CN/mods/{n}' for n in ('bcm.json','emergency-dice.json','lgu.json')),
+        *(f'assets/locales/zh-CN/mods/{n}' for n in ('bcm.json','emergency-dice.json','lethal-config.json','lgu.json')),
         *(f'assets/locales/zh-TW/{n}' for n in ('control-actions.json','overrides.json','regex-overrides.cfg')),
     ]
     for rel in locale_files:

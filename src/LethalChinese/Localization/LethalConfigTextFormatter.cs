@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LethalChinese.Localization;
 
@@ -13,6 +14,60 @@ internal static class LethalConfigTextFormatter
     private const string AutoGenNotice = "<b>*This config entry was automatically generated and may require a restart*</b>";
     private const string RestartNotice = "<b>*REQUIRES RESTART*</b>";
     private const string DefaultMarker = "\n\nDefault: ";
+    private static readonly TimeSpan RxTimeout = TimeSpan.FromMilliseconds(40);
+
+    // Compact template matchers for large auto-generated community configs (zero global hot-path cost)
+    private static readonly Regex ShipColorsMatRegex = new(
+        @"^Change (color|alpha) of material,\s*(.+?)\s+as part of object\s+(.+?)(?:\s+in\s+(.+))?$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex UnlockOnStartRegex = new(
+        @"^How many (.+?) to unlock on new save\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex StarlancerEscapeRegex = new(
+        @"^Chance for (.+?) to go into or out of the facility\.\s*Set to -1 to use the value from the chosen preset\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex SurfacedCurveRegex = new(
+        @"^Curve weights for (.+?) when spawning (inside|outside) using (Interior|Moon) weights\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex SurfacedCostRegex = new(
+        @"^Cost for (.+?) in the shop\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex TubeRemovalRegex = new(
+        @"^Deletes the (.+?)(\.\s*CAUTION:\s*THIS MAY CAUSE CONFLICTS WITH OTHER MODS)?$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex WeatherEnableRegex = new(
+        @"^Enable or disable (.+?) weather\.?$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex SolarFlareChanceRegex = new(
+        @"^Chance of (.+?) (malfunctioning|reactivating|opening/closing by themselves|exploding|triggering) during Solar Flare\.(.*)$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex WeatherSectionRegex = new(
+        @"^(Modded Weather|Vanilla Weather|WeatherTweaks Weather|Weather):\s*(.+)$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex LllEnableConfigRegex = new(
+        @"^Enable This To Utilise Any Of The Configuration Options For '(.+?)'$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex WeatherTransitionRegex = new(
+        @"^Semicolon-separated list of weather-to-weather weights - if previous day was (.+?), next day should have weights:$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex InteriorTitleOverrideRegex = new(
+        @"^Override name for (.+?) interior \(leave blank to use default\)$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex UniversalRadarSpritesRegex = new(
+        @"^Adds new radar sprites for (.+?), showing buildings, obstacles, catwalks, and more \(will replace any vanilla radar objects\)\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex UniversalRadarColorRegex = new(
+        @"^The colour of the radar sprites on (.+?)\.$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex ChameleonMoonAssignRegex = new(
+        @"^A list of moons for which to assign ""(.+?)"" (caves|windows), with their respective weights\.",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex ScrapEaterWeightRegex = new(
+        @"^The spawn chance weight (.+?) will spawn\?! \(scrap eater\)$",
+        RegexOptions.IgnoreCase, RxTimeout);
+    private static readonly Regex Vector3RotationDefaultRegex = new(
+        @"^Comma separated Vector3 rotation\nvanilla default = '(.+?)'$",
+        RegexOptions.IgnoreCase, RxTimeout);
 
     public static string FormatConfigInfo(string raw, Action<string>? onObserveDescriptionLine = null)
     {
@@ -84,10 +139,13 @@ internal static class LethalConfigTextFormatter
             }
 
             // Whole-block lookup first (handles multi-line LethalConfig descriptions cleanly),
-            // falling back to standard Translate() line-by-line + dynamic rules.
-            translatedBody = LocalizationEngine.TryTranslateWholeBlock(bodyPart, out var whole)
-                ? whole
-                : LocalizationEngine.Translate(bodyPart);
+            // then compact generated-config templates, falling back to standard Translate() line-by-line.
+            if (LocalizationEngine.TryTranslateWholeBlock(bodyPart, out var whole))
+                translatedBody = whole;
+            else if (TryTranslateConfigTemplate(bodyPart, out var templated))
+                translatedBody = templated;
+            else
+                translatedBody = LocalizationEngine.Translate(bodyPart);
         }
 
         var sb = new StringBuilder(raw.Length + 64);
@@ -120,13 +178,199 @@ internal static class LethalConfigTextFormatter
     private static string TranslateBoldHeader(string innerKey)
     {
         string tr = LocalizationEngine.Translate(innerKey);
-        if (string.Equals(tr, innerKey, StringComparison.Ordinal) &&
-            ModLocaleRegistry.IsEmergencyDiceActive &&
-            EmergencyDiceTranslator.TryTranslateConfigLabel(innerKey, out var edCfg))
+        if (string.Equals(tr, innerKey, StringComparison.Ordinal))
         {
-            tr = edCfg;
+            if (TryTranslateWeatherSectionHeader(innerKey, out var wSec))
+                tr = wSec;
+            else if (ModLocaleRegistry.IsEmergencyDiceActive &&
+                     EmergencyDiceTranslator.TryTranslateConfigLabel(innerKey, out var edCfg))
+                tr = edCfg;
         }
         return "<b>" + tr + "</b>";
+    }
+
+    internal static bool TryTranslateWeatherSectionHeader(string raw, out string translated)
+    {
+        translated = raw;
+        if (!ModLocaleRegistry.IsModpackCompatEnabled || string.IsNullOrEmpty(raw))
+            return false;
+
+        var m = WeatherSectionRegex.Match(raw.Trim());
+        if (!m.Success)
+            return false;
+
+        string prefix = m.Groups[1].Value.ToLowerInvariant() switch
+        {
+            "modded weather" => "模组天气",
+            "vanilla weather" => "原版天气",
+            "weathertweaks weather" => "天气调整",
+            _ => "天气"
+        };
+        string weatherCn = DynamicTranslator.TranslateWeatherExpression(m.Groups[2].Value.Trim());
+        translated = ChineseVariantConverter.ApplyVariant($"{prefix}：{weatherCn}");
+        return true;
+    }
+
+    internal static bool TryTranslateConfigTemplate(string raw, out string translated)
+    {
+        translated = raw;
+        string trimmed = raw.Trim();
+        if (trimmed.Length < 12)
+            return false;
+
+        // Matty_Fixes Vector3 default hint is part of PURE baseline
+        var mv = Vector3RotationDefaultRegex.Match(trimmed);
+        if (mv.Success)
+        {
+            translated = $"以逗号分隔的三维旋转角度（Vector3）\n原版默认值 = '{mv.Groups[1].Value}'";
+            return true;
+        }
+
+        // Remaining generated-config templates belong to extended modpacks (LITE_V81, WeatherRegistry, LLL, etc.)
+        if (!ModLocaleRegistry.IsModpackCompatEnabled)
+            return false;
+
+        var m = ShipColorsMatRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string prop = m.Groups[1].Value.Equals("alpha", StringComparison.OrdinalIgnoreCase) ? "透明度" : "颜色";
+            string mat = m.Groups[2].Value.Trim();
+            string obj = m.Groups[3].Value.Trim();
+            string parent = m.Groups[4].Success ? $"（位于 {m.Groups[4].Value.Trim()}）" : string.Empty;
+            translated = $"修改对象 {obj}{parent}材质 {mat} 的{prop}。";
+            return true;
+        }
+
+        m = UnlockOnStartRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string item = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"新存档开始时默认解锁「{item}」的数量。";
+            return true;
+        }
+
+        m = StarlancerEscapeRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string enemy = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"「{enemy}」进出设施的概率。设为 -1 表示沿用所选预设的数值。";
+            return true;
+        }
+
+        m = SurfacedCurveRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string target = TranslateEntityToken(m.Groups[1].Value.Trim());
+            string loc = m.Groups[2].Value.Equals("inside", StringComparison.OrdinalIgnoreCase) ? "室内" : "室外";
+            string src = m.Groups[3].Value.Equals("Interior", StringComparison.OrdinalIgnoreCase) ? "室内建筑" : "星球";
+            translated = $"「{target}」使用{src}权重在{loc}生成时的曲线权重。";
+            return true;
+        }
+
+        m = SurfacedCostRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string item = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"「{item}」在商店中的价格。";
+            return true;
+        }
+
+        m = TubeRemovalRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string part = m.Groups[1].Value.Trim();
+            string warn = m.Groups[2].Success ? "。注意：开启此项可能与其他模组冲突" : string.Empty;
+            translated = $"移除飞船上的 {part}{warn}。";
+            return true;
+        }
+
+        m = WeatherEnableRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string weather = DynamicTranslator.TranslateWeatherExpression(m.Groups[1].Value.Trim());
+            translated = $"启用或禁用「{weather}」天气。";
+            return true;
+        }
+
+        m = SolarFlareChanceRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string target = TranslateEntityToken(m.Groups[1].Value.Trim());
+            string action = m.Groups[2].Value.ToLowerInvariant() switch
+            {
+                "malfunctioning" => "发生故障",
+                "reactivating" => "重新激活",
+                "opening/closing by themselves" => "自行开关",
+                "exploding" => "爆炸",
+                _ => "触发异常"
+            };
+            translated = $"太阳耀斑期间「{target}」{action}的概率（0.1 = 10%，0.5 = 50%，1.0 = 100%）。";
+            return true;
+        }
+
+        m = LllEnableConfigRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string target = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"开启此项以启用「{target}」的全部自定义配置选项。";
+            return true;
+        }
+
+        m = WeatherTransitionRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string prevWeather = DynamicTranslator.TranslateWeatherExpression(m.Groups[1].Value.Trim());
+            translated = $"以分号分隔的天气转移权重——若前一天为「{prevWeather}」，次日各天气权重如下：";
+            return true;
+        }
+
+        m = InteriorTitleOverrideRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string interior = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"自定义「{interior}」室内地图的标题卡显示名称（留空则使用默认名称）。";
+            return true;
+        }
+
+        m = UniversalRadarSpritesRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string moon = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"为「{moon}」启用新版雷达贴图（显示建筑、障碍物、栈道等，将替换原版雷达图标）。";
+            return true;
+        }
+
+        m = UniversalRadarColorRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string moon = TranslateEntityToken(m.Groups[1].Value.Trim());
+            translated = $"「{moon}」雷达图标的颜色。";
+            return true;
+        }
+
+        m = ChameleonMoonAssignRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string theme = m.Groups[1].Value.Trim();
+            string kind = m.Groups[2].Value.Equals("caves", StringComparison.OrdinalIgnoreCase) ? "洞穴" : "窗户";
+            translated = $"指定分配「{theme}」风格{kind}的星球及对应权重列表（留空则禁用；星球名不区分大小写且支持前缀匹配，填写 ALL 将应用于全部星球）。";
+            return true;
+        }
+
+        m = ScrapEaterWeightRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string eater = m.Groups[1].Value.Trim();
+            translated = $"「{eater}」（食废怪）的生成概率权重。";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string TranslateEntityToken(string token)
+    {
+        return LocalizationEngine.TryTranslateFastExact(token, out var exact) ? exact : token;
     }
 
     private static bool TryStripTrailingNotice(ref string text, string needle, string localized, out string? notice)

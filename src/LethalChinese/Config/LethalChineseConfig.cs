@@ -30,6 +30,7 @@ internal static class LethalChineseConfig
     public static ConfigEntry<bool> EnableWeatheredTextures { get; private set; } = null!;
     public static ConfigEntry<bool> ProtectManager { get; private set; } = null!;
     public static ConfigEntry<bool> EnableModCompat { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableModpackCompat { get; private set; } = null!;
     public static ConfigEntry<bool> EnableLethalConfigTranslation { get; private set; } = null!;
     public static ConfigEntry<bool> EnableCustomLocales { get; private set; } = null!;
     public static ConfigEntry<bool> EnableEastAsianAndEmojiFallback { get; private set; } = null!;
@@ -87,7 +88,13 @@ internal static class LethalChineseConfig
             "03 第三方模组兼容 / ModCompat",
             "EnableModCompat",
             true,
-            "（仅客户端，修改后重启生效，默认 true）开启后启用内置第三方模组兼容层（TerminalFormatter、LethalSponge 等）；关闭后停用额外兼容挂钩。");
+            "（仅客户端，修改后重启生效，默认 true）开启后启用基础第三方模组兼容层（TerminalFormatter、LethalSponge、LobbyImprovements 等 PURE 基准挂钩）；关闭后停用额外兼容挂钩。");
+
+        EnableModpackCompat = config.Bind(
+            "03 第三方模组兼容 / ModCompat",
+            "EnableModpackCompat",
+            false,
+            "（仅客户端，默认 false，词库与界面实时生效；部分整合包挂钩需重启）关闭时仅加载原版与 PURE 基础基准内容，未启用词库区块直接跳过不占内存与性能；开启后加载已适配的整合包与扩展玩法模组内容（含 LITE_V81、后期飞船升级、随机事件、应急骰子、动作商店、猎杀/员工任务、怪物扩展、多天气与自动生成配置说明等）。");
 
         EnableLethalConfigTranslation = config.Bind(
             "03 第三方模组兼容 / ModCompat",
@@ -135,6 +142,38 @@ internal static class LethalChineseConfig
 
         Variant.SettingChanged += (_, _) => OnLanguageChanged?.Invoke();
         MoonStyle.SettingChanged += (_, _) => OnLanguageChanged?.Invoke();
+        EnableModpackCompat.SettingChanged += (_, _) =>
+        {
+            if (Plugin.IsShuttingDown)
+                return;
+            Compat.ModCompatRegistry.DetectInstalledMods();
+            Compat.InteractiveTerminalCompat.ClearCache();
+            if (EnableModpackCompat.Value && Plugin.HarmonyInstance != null)
+            {
+                Compat.ModCompatHooks.EnsureModpackHooks(Plugin.HarmonyInstance);
+                Compat.ChatImeCompat.EnsureLateCompatHooks(Plugin.HarmonyInstance);
+                Compat.InteractiveTerminalCompat.EnsureInstalled(Plugin.HarmonyInstance);
+            }
+            Localization.LocalizationEngine.ReloadWithCustomAndRefresh();
+        };
+        EnableLethalConfigTranslation.SettingChanged += (_, _) =>
+        {
+            if (Plugin.IsShuttingDown)
+                return;
+            if (EnableLethalConfigTranslation.Value && Plugin.HarmonyInstance != null)
+                Compat.ModCompatHooks.EnsureLethalConfigHooks(Plugin.HarmonyInstance);
+            Localization.LocalizationEngine.ReloadWithCustomAndRefresh();
+        };
+        EnableCustomLocales.SettingChanged += (_, _) =>
+        {
+            if (Plugin.IsShuttingDown)
+                return;
+            string? dir = EnableCustomLocales.Value
+                ? Path.Combine(BepInEx.Paths.ConfigPath, "LethalChinese", "custom")
+                : null;
+            Localization.LocalizationEngine.SetCustomLocalesDir(dir);
+            Localization.LocalizationEngine.ReloadWithCustomAndRefresh();
+        };
         FontName.SettingChanged += (_, _) => OnFontChanged?.Invoke();
         EnableEastAsianAndEmojiFallback.SettingChanged += (_, _) => OnFontChanged?.Invoke();
         EnableHudLayoutAdjust.SettingChanged += (_, _) => OnHudLayoutChanged?.Invoke();
@@ -191,6 +230,7 @@ internal static class LethalChineseConfig
             TryAddBoolCheckbox(addConfigItem, EnableWeatheredTextures, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, ProtectManager, requiresRestart: true);
             TryAddBoolCheckbox(addConfigItem, EnableModCompat, requiresRestart: true);
+            TryAddBoolCheckbox(addConfigItem, EnableModpackCompat, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnableLethalConfigTranslation, requiresRestart: false);
             TryAddBoolCheckbox(addConfigItem, EnableCustomLocales, requiresRestart: false);
             TryAddGenericButton(addConfigItem,
@@ -290,14 +330,58 @@ internal static class LethalChineseConfig
         catch { }
     }
 
+    private static readonly Dictionary<string, Type?> TypeLookupCache = new(StringComparer.Ordinal);
+    private static int _typeCacheAssemblyCount = -1;
+
     internal static Type? FindType(string fullName)
     {
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        if (string.IsNullOrEmpty(fullName))
+            return null;
+
+        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        if (assemblies.Length != _typeCacheAssemblyCount)
         {
-            var t = asm.GetType(fullName, throwOnError: false);
-            if (t != null)
-                return t;
+            // Keep confirmed positive hits; only invalidate negative misses when new assemblies load.
+            if (TypeLookupCache.Count > 0)
+            {
+                List<string>? misses = null;
+                foreach (var kv in TypeLookupCache)
+                {
+                    if (kv.Value == null)
+                    {
+                        misses ??= new List<string>();
+                        misses.Add(kv.Key);
+                    }
+                }
+                if (misses != null)
+                {
+                    for (int i = 0; i < misses.Count; i++)
+                        TypeLookupCache.Remove(misses[i]);
+                }
+            }
+            _typeCacheAssemblyCount = assemblies.Length;
         }
+
+        if (TypeLookupCache.TryGetValue(fullName, out var cached))
+            return cached;
+
+        for (int i = 0; i < assemblies.Length; i++)
+        {
+            var t = assemblies[i].GetType(fullName, throwOnError: false);
+            if (t != null)
+            {
+                TypeLookupCache[fullName] = t;
+                return t;
+            }
+        }
+
+        TypeLookupCache[fullName] = null;
         return null;
+    }
+
+    internal static void ClearTypeCache()
+    {
+        TypeLookupCache.Clear();
+        _typeCacheAssemblyCount = -1;
     }
 }

@@ -8,16 +8,16 @@ internal static class EmoteLabels
 {
     private static readonly Regex Label = new(
         @"\A(?:<color=[^>\r\n]{1,32}>)?(?<name>[^<\[\r\n*]{1,100}?)(?:</color>)?(?: \*)?(?: \[[^\]\r\n]{1,32}\])?(?:\r?\n[^\r\n]*)?\z",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
+        RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
 
     // TooManyEmotes 2.3.15 displays the same English identifier that the terminal
     // accepts for purchases. Keep it visible, even when the localized name is known.
     private static readonly Regex Listing = new(
         @"\A\* (?<item>(?:<color=[^>\r\n]{1,32}>)?(?<name>[^<>\[\]\r\n]{1,100}?)(?:</color>)?)(?<gap> {3,})//   (?<price>\$\d+|\[Purchased\])\z",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
+        RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
     private static readonly Regex Receipt = new(
         @"\A> \[(?:<color=[^>\r\n]{1,32}>)?(?<name>[^<>\[\]\r\n]{1,100})(?:</color>)?\]\z",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
+        RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50));
 
     internal static bool IsReceipt(string block) =>
         block.Contains("You have requested to order a new emote.") ||

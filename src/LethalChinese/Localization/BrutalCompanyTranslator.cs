@@ -16,109 +16,109 @@ internal static class BrutalCompanyTranslator
 
     private static readonly Regex BrSplitRegex = new(
         @"<br\s*/?>",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex ColorWrappedRegex = new(
         @"^(?<open>(?:<color=[^>\r\n]{1,32}>)+)(?<inner>.*?)(?<close>(?:</color>)+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex PanelBulletColoredRegex = new(
         @"^(?<lead>\s*)(?<dash>(?:<color=[^>\r\n]{1,32}>)?-(?:</color>)?)(?<rest>.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex PanelDifficultyHeaderRegex = new(
         @"^(?<lead>\s*)(?<open><color=[^>\r\n]{1,32}>)?Difficulty(?<colon1>:)?(?<close></color>)?(?<colon2>:)?\s*(?<tier>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex PanelStatLineRegex = new(
         @"^(?<lead>\s*)(?<open><color=[^>\r\n]{1,32}>)?\s*-(?<label>Difficulty|Day|Quota|Ship Scrap|Moon risk|Moon Risk|Weather|Heat|Scrap Value|Scrap Amount|Factory Size|Spawn Chance|Spawn Cap|Bonus enemy hp)\s*:(?<pad>\s*)(?<midClose></color>)?(?<rest>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex PanelEventTypeLineRegex = new(
         @"^(?<lead>\s*)(?<dash>(?:<color=[^>\r\n]{1,32}>)?-(?:</color>)?)(?<open><color=[^>\r\n]{1,32}>)?(?<kind>Insane|VeryBad|Bad|Neutral|Good|VeryGood|Rare|Remove)(?<close></color>)?(?<rest>.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     // Chat fee / fine notifications (ShipmentFees & AntiBounty)
     private static readonly Regex DueBalanceRegex = new(
         @"^(?<open><color=[^>\r\n]{1,32}>)?New Due balance:(?<close></color>)?\s*(?<val>.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex LackCreditsFeeRegex = new(
         @"^(?<o1><color=[^>\r\n]{1,32}>)?Since you lack credits to pay the full (?<kind>fee|fine), you will be due\s*(?<c1></color>)?(?<val>(?:<color=[^>\r\n]{1,32}>)?[^<\r\n]+(?:</color>)?)(?<o2><color=[^>\r\n]{1,32}>)?\s*on the next (?<next>shipment|kill)\.(?<c2></color>)?$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     // Terminal commands output (MEVENT, MCLEAR, MEVENTS, MPAY, MMOONS, MHELP)
     private static readonly Regex ForcedEventRegex = new(
         @"^(?<name>.+?) will now be forced to occur\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex FailedFindEventRegex = new(
         @"^Failed to find (?:event\s+)?(?<name>.+?) in events(?: list)?\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex CurrentForcedEventsRegex = new(
         @"^Current forced events = \[(?<list>.*)\]$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex EventCategoryHeaderRegex = new(
         @"^\[(?<kind>Very Good|VeryGood|Good|Neutral|Bad|VeryBad|Very Bad|Insane|Rare|Remove|Special|Beta)\] events:$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex MscanResultRegex = new(
         @"^There are (\d+) items (outside|inside) the ship, totaling a total of (\d+) altogether\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex EventMetaExtraRegex = new(
         @"^\[(Aliases|EventEnabled|IsSpecialEvent|IsBetaEvent|WhitelistMode|Always Forced|MoonsToNotSpawnOn|MoonsToSpawnOn|SpeedRunSafe|Seed)\]:\s*(.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex NotACommandRegex = new(
         @"^(?<cmd>\S+) is not a command\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex AddedCreditsRegex = new(
         @"^Added (?<amt>-?\d+) credits\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex NotInt32Regex = new(
         @"^(?<val>.+?) is not an acceptable value, must be int32\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex MoonDumpedRegex = new(
         @"^All moon info about (?<moon>.+?) has been dumped into the console\.$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex EventMetaColorWeightTypeRegex = new(
         @"^\[(ColorHex|Weight|Type)\]:\s*(.+)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex EventMetaListRegex = new(
         @"^\[(Descriptions|EventsToRemove|EventsToSpawnWith|ScaleList|MonsterEvents|TransmutationEvent)\]:\s*(.*)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Regex MhelpRowRegex = new(
         @"^(?<cmd>MHELP|MEVENT|MCLEAR|MEVENTS|MRANDOMWEIGHT|MRANDOM|MPAY|MENEMIES|MITEMS|MMOONS|MSCAN|MHAZARDS)(?<gap>\s*)(?<desc>Provides help information for commands\.|Forces a mEvent to occur for next day\.|Clears the forced event list\.|Displays all events\.|Displays details about your run\.|Adds or subtracts credits\.|Displays all enemies\.|Displays all items\.|Displays all moons\.|Provides a scan of all the items that are not on ship\.?|Displays all HAZARDS\.)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(50));
 
     private static readonly Dictionary<string, string> MhelpDescriptions = new(StringComparer.OrdinalIgnoreCase)

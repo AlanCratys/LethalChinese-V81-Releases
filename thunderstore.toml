@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "ALAN_TEAM"
 name = "LethalChinese"
-versionNumber = "0.2.0"
-description = "V81 简繁汉化 0.2.0：单主源与按需模块引擎、体积骤降 33%，含 LGU/随机事件/应急骰子、自定义热重载、离线文楷与 35 张贴图。Client-side V81 Chinese 0.2.0 with modular engine, LGU/BCM/Emergency Dice & custom locales."
+versionNumber = "0.2.1"
+description = "致命公司 V81 简繁汉化，仅需自己安装，保留英文终端指令。含离线文楷、70 处中文贴图（巡航车/罗盘/矿井电梯/道具与过场）、自定义词库，以及后期升级、随机事件、应急骰子与百余款模组配置汉化。 Client-side V81 Chinese (CN/TW) keeping English terminal commands, with offline font, 70 localized textures, custom locales & 100+ mod configs."
 websiteUrl = "https://github.com/AlanCratys/LethalChinese-V81-Releases"
 containsNsfwContent = false
 
