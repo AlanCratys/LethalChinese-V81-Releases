@@ -39,7 +39,7 @@ internal static class ChatImeCompat
     /// </summary>
     public static void EnsureLateCompatHooks(Harmony harmony)
     {
-        if (_fontUpdateGuardInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (_fontUpdateGuardInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         try
@@ -81,7 +81,7 @@ internal static class ChatImeCompat
 
     private static bool FontUpdateOnSubmitChatPrefix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return true;
 
         return !IsImeComposingOrJustCommitted();

@@ -1,0 +1,48 @@
+{
+  "_meta": {
+    "name": "员工指派任务（EmployeeAssignmentsRevived）",
+    "description": "EmployeeAssignmentsRevived 员工任务指派、扫描标签与结算提示。",
+    "requiresAny": [
+      "FluxTeam.EmployeeAssignmentsRevived",
+      "EmployeeAssignments",
+      "EmployeeAssignmentsRevived"
+    ],
+    "requiresModpackCompat": false
+  },
+  "entries": {
+    "Assignment.HuntAndKill": "任务/猎杀",
+    "Assignment.RepairValve": "任务/修理阀门",
+    "Assignment.ScrapRetrieval": "任务/回收废料",
+    "HostOnly.General": "仅房主/常规",
+    "AllPlayersCanComplete": "所有玩家均可完成",
+    "AssignAllPlayers": "分配给所有玩家",
+    "AssignmentReward": "委派任务奖励",
+    "AssignmentWeights": "委派任务权重",
+    "AssignmentWhiteList": "委派任务白名单",
+    "EnemyRewards": "敌人奖励",
+    "EnemyWeights": "敌人权重",
+    "EnemyWhitelist": "敌人白名单",
+    "MaxAssignedPlayers": "最大分配人数",
+    "MinAssignedPlayers": "最小分配人数",
+    "ASSIGNMENT TARGET": "任务目标",
+    "YOU HAVE COMPLETED THE ASSIGNMENT, WELL DONE. THE COMPANY VALUES YOUR LOYALTY": "任务完成，干得好！公司感谢你的忠诚。",
+    "YOU HAVE BEEN SELECTED BY THE COMPANY FOR ASSIGNMENT, YOU MUST FIND AND REPAIR THE BROKEN VALVE": "公司指派你找到并修好损坏的阀门。",
+    "ASSIGNMENT:SCRAP RETRIEVAL": "员工任务：回收废料",
+    "ASSIGNMENT:HUNT & KILL": "员工任务：猎杀敌人",
+    "ASSIGNMENT:REPAIR VALVE": "员工任务：修理阀门",
+    "YOU FAILED TO COMPLETE THE ASSIGNMENT. REASON: ANOTHER EMPLOYEE COLLECTED THE ITEM": "任务失败。原因：其他员工先拿走了目标物品。",
+    "YOU FAILED TO COMPLETE THE ASSIGNMENT. REASON: THE ENEMY WAS NOT KILLED": "任务失败。原因：未能击杀目标。",
+    "YOU FAILED TO COMPLETE THE ASSIGNMENT. REASON: THE BROKEN VALVE WAS NOT FIXED": "任务失败。原因：未能修好损坏的阀门。",
+    "Maximum players assigned per round.": "每回合最多指派多少名员工。",
+    "Minimum players assigned per round.": "每回合至少指派多少名员工。",
+    "Assign every player instead of a random subset.": "给所有员工分配任务，取消随机抽选。",
+    "Allow other players to complete someone's assignment.": "允许其他员工代为完成任务。",
+    "Assignment types allowed to spawn.": "允许分配的任务类型。",
+    "Weighting for assignment type selection.": "抽取各类任务的权重。",
+    "Reward for collecting marked scrap.": "回收标记废料的奖励。",
+    "Reward for fixing the broken valve.": "修好损坏阀门的奖励。",
+    "List of valid enemies for hunt and kill.": "可作为猎杀目标的敌人列表。",
+    "Spawn weighting for enemy selection.": "抽取各类敌人的权重。",
+    "Cash reward per enemy type.": "击杀各类敌人的现金奖励。"
+  }
+}

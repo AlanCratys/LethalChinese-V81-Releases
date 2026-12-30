@@ -20,6 +20,7 @@ internal static class CorePatches
 {
     private static bool _inTranslation;
     private static readonly HashSet<int> LocalizedCatalogueNodeIds = new();
+    private static readonly Dictionary<int, (TerminalNode Node, string OriginalName)> OriginalCatalogueNodes = new();
     private static readonly HashSet<int> FittedMeteorTextIds = new();
     private static readonly Dictionary<int, string> ScannerLastTextById = new();
     private static readonly Dictionary<int, TMP_Text[]> ScannerTextsByElementId = new();
@@ -137,8 +138,14 @@ internal static class CorePatches
         PatchMethod(harmony, typeof(AudioSource).GetMethod(nameof(AudioSource.PlayOneShot), new[] { typeof(AudioClip), typeof(float) }), prefix: nameof(AudioSourcePlayOneShotPrefix));
         PatchMethod(harmony, typeof(StartOfRound).GetMethod("DisableShipSpeakerLocalClient", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), prefix: nameof(DisableShipSpeakerPrefix));
 
-        // 9. Chinese Chat & Terminal IME composition fix
+        // 9. Chinese Chat & Terminal IME composition fix + Chinese/Pinyin terminal commands
         ChatImeCompat.Install(harmony);
+        TerminalChineseCommandCompat.Install(harmony);
+
+        LocalizationEngine.IsTextProtectedCallback = IsTextProtectedForRefresh;
+        LocalizationEngine.RefreshTmpTextCallback = RefreshTmpTextForEngine;
+        LocalizationEngine.OnReloaded -= OnLocalesReloaded;
+        LocalizationEngine.OnReloaded += OnLocalesReloaded;
 
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -148,10 +155,72 @@ internal static class CorePatches
     public static void Shutdown()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        LocalizationEngine.OnReloaded -= OnLocalesReloaded;
+        LocalizationEngine.IsTextProtectedCallback = null;
+        LocalizationEngine.RefreshTmpTextCallback = null;
+        TerminalChineseCommandCompat.ClearCache();
         LocalizedCatalogueNodeIds.Clear();
+        OriginalCatalogueNodes.Clear();
         FittedMeteorTextIds.Clear();
         ScannerLastTextById.Clear();
         ScannerTextsByElementId.Clear();
+    }
+
+    private static bool IsTextProtectedForRefresh(TMP_Text text)
+    {
+        if (UiProtectionRegistry.IsProtected(text))
+            return true;
+        byte flags = GetTmpClassFlags(text);
+        if ((flags & FlagAlwaysSkip) != 0)
+            return true;
+        if ((flags & FlagLethalConfig) != 0 && !LethalChineseConfig.IsLethalConfigTranslationEnabled)
+            return true;
+        return false;
+    }
+
+    private static string? RefreshTmpTextForEngine(TMP_Text text, string sourceText)
+    {
+        if (Plugin.IsShuttingDown || _inTranslation || text == null || string.IsNullOrEmpty(sourceText))
+            return null;
+
+        byte flags = GetTmpClassFlags(text);
+        if ((flags & FlagAlwaysSkip) != 0)
+            return null;
+        if ((flags & FlagLethalConfig) != 0 && !LethalChineseConfig.IsLethalConfigTranslationEnabled)
+            return null;
+
+        _inTranslation = true;
+        try
+        {
+            string translated = TranslateTmpByFlags(sourceText, flags);
+            if (!string.Equals(translated, text.text, StringComparison.Ordinal))
+                text.text = translated;
+            if ((flags & FlagControlTip) != 0)
+                KeycapTypographyService.ApplyToTipText(text);
+            return text.text;
+        }
+        finally
+        {
+            _inTranslation = false;
+        }
+    }
+
+    private static void OnLocalesReloaded()
+    {
+        _lastHoverTipId = 0;
+        _lastHoverTipText = null;
+        _lastProcessedTerminalNodeId = 0;
+        _lastProcessedTerminalOutput = null;
+        ScannerLastTextById.Clear();
+
+        // Restore original Bestiary / Sigurd node titles so they cleanly re-localize on next Terminal open!
+        LocalizedCatalogueNodeIds.Clear();
+        foreach (var kv in OriginalCatalogueNodes)
+        {
+            var (node, orig) = kv.Value;
+            if (node != null && !string.IsNullOrEmpty(orig))
+                node.creatureName = orig;
+        }
     }
 
     private static void PatchMethod(Harmony harmony, MethodBase? target, string? prefix = null, string? postfix = null)
@@ -177,6 +246,7 @@ internal static class CorePatches
             return;
 
         ModCompatRegistry.RefreshInstalledModsIfChanged();
+        TerminalChineseCommandCompat.ClearCache();
         UiProtectionRegistry.Clear();
         LocalizedCatalogueNodeIds.Clear();
         FittedMeteorTextIds.Clear();
@@ -371,7 +441,7 @@ internal static class CorePatches
         if ((classFlags & FlagAlwaysSkip) != 0)
             return true;
 
-        if ((classFlags & FlagLethalConfig) != 0 && !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+        if ((classFlags & FlagLethalConfig) != 0 && !LethalChineseConfig.IsLethalConfigTranslationEnabled)
             return true;
 
         return false;
@@ -413,7 +483,7 @@ internal static class CorePatches
 
     private static void ObserveLabel(TMP_Text text, byte flags, string original, string result, bool inspectStack)
     {
-        if (!LethalChineseConfig.CollectMissing.Value || original != result) return;
+        if (!LethalChineseConfig.IsCollectMissingEnabled || original != result) return;
         if ((flags & FlagLethalConfig) != 0) return; // Config values may contain user data. Collect descriptions at the info box instead.
 
         string area;
@@ -445,7 +515,10 @@ internal static class CorePatches
             string translated = TranslateTmpByFlags(current, flags);
             ObserveLabel(__instance, flags, current, translated, inspectStack: false);
             if (!string.Equals(translated, current, StringComparison.Ordinal))
+            {
+                LocalizationEngine.RememberOriginalText(__instance, current, translated);
                 __instance.text = translated;
+            }
         }
         finally
         {
@@ -491,6 +564,8 @@ internal static class CorePatches
         {
             value = TranslateTmpByFlags(value, classFlags);
             ObserveLabel(__instance, classFlags, original, value, inspectStack: true);
+            if (!string.Equals(value, original, StringComparison.Ordinal))
+                LocalizationEngine.RememberOriginalText(__instance, original, value);
         }
         finally
         {
@@ -514,6 +589,8 @@ internal static class CorePatches
         {
             sourceText = TranslateTmpByFlags(sourceText, classFlags);
             ObserveLabel(__instance, classFlags, original, sourceText, inspectStack: true);
+            if (!string.Equals(sourceText, original, StringComparison.Ordinal))
+                LocalizationEngine.RememberOriginalText(__instance, original, sourceText);
         }
         finally
         {
@@ -592,6 +669,7 @@ internal static class CorePatches
                     MissingText.Observe("HoverTip", current, translated, context: __instance.cursorTip, inspectStack: false);
             }
             KeycapTypographyService.ApplyToTipText(__instance.cursorTip);
+            LocalizationEngine.UpdateLastTranslated(__instance.cursorTip, __instance.cursorTip.text);
             FontEngine.RepairSubMeshMaterials(__instance.cursorTip);
             _lastHoverTipId = tipId;
             _lastHoverTipText = __instance.cursorTip.text;
@@ -629,11 +707,16 @@ internal static class CorePatches
             FontEngine.EnsureFontAssetHasChineseFallback(tip.font);
             if (LocalizationEngine.ContainsAsciiLetter(tip.text))
             {
-                string tr = DynamicTranslator.TranslateControlTip(tip.text);
-                if (!string.Equals(tr, tip.text, StringComparison.Ordinal))
+                string orig = tip.text;
+                string tr = DynamicTranslator.TranslateControlTip(orig);
+                if (!string.Equals(tr, orig, StringComparison.Ordinal))
+                {
                     tip.text = tr;
+                    LocalizationEngine.RememberOriginalText(tip, orig, tr);
+                }
             }
             KeycapTypographyService.ApplyToTipText(tip);
+            LocalizationEngine.UpdateLastTranslated(tip, tip.text);
         }
         finally
         {
@@ -664,11 +747,16 @@ internal static class CorePatches
                 FontEngine.EnsureFontAssetHasChineseFallback(tip.font);
                 if (LocalizationEngine.ContainsAsciiLetter(tip.text))
                 {
-                    string tr = DynamicTranslator.TranslateControlTip(tip.text);
-                    if (!string.Equals(tr, tip.text, StringComparison.Ordinal))
+                    string orig = tip.text;
+                    string tr = DynamicTranslator.TranslateControlTip(orig);
+                    if (!string.Equals(tr, orig, StringComparison.Ordinal))
+                    {
                         tip.text = tr;
+                        LocalizationEngine.RememberOriginalText(tip, orig, tr);
+                    }
                 }
                 KeycapTypographyService.ApplyToTipText(tip);
+                LocalizationEngine.UpdateLastTranslated(tip, tip.text);
             }
         }
         finally
@@ -853,7 +941,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || __instance == null)
             return;
 
-        if (LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (LethalChineseConfig.IsCruiserTexturesEnabled)
             TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
 
         // Never mutate InteractTrigger.hoverTip / disabledHoverTip / holdTip here:
@@ -864,7 +952,7 @@ internal static class CorePatches
 
     private static void VehicleDestroyCarPostfix(VehicleController __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsCruiserTexturesEnabled || __instance == null)
             return;
 
         TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
@@ -872,7 +960,7 @@ internal static class CorePatches
 
     private static void StartOfRoundStartPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled)
             return;
 
         TextureEngine.ApplyToLoadedScene();
@@ -880,14 +968,70 @@ internal static class CorePatches
 
     private static void MenuManagerEnablePanelPostfix(MenuManager __instance)
     {
-        if (!Plugin.IsShuttingDown && __instance != null)
-            LocalizationEngine.TranslateDropdowns(__instance.transform);
+        if (Plugin.IsShuttingDown || __instance == null)
+            return;
+
+        LocalizationEngine.TranslateDropdowns(__instance.transform);
+        FitLoadingBoxText(__instance.transform);
     }
 
     private static void PreInitScenePostfix(PreInitSceneScript __instance)
     {
-        if (!Plugin.IsShuttingDown && __instance != null)
-            LocalizationEngine.TranslateTree(__instance.transform.root);
+        if (Plugin.IsShuttingDown || __instance == null)
+            return;
+
+        LocalizationEngine.TranslateTree(__instance.transform.root);
+        // PreInitSceneScript lives on InitSceneScript, sibling to Canvas — normalize hover labels across the active scene.
+        var roots = __instance.gameObject.scene.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+            NormalizeLaunchModeHoverLabels(roots[i].transform);
+    }
+
+    private static void NormalizeLaunchModeHoverLabels(Transform root)
+    {
+        // Keep hovered highlight texts ("  Online" / "  LAN") aligned with unhovered "> 在线" / "> 局域网"
+        // so hover states never jump to longer "在线模式" / "局域网模式" and collide with "(推荐)".
+        var texts = root.GetComponentsInChildren<TMP_Text>(true);
+        for (int i = 0; i < texts.Length; i++)
+        {
+            var t = texts[i];
+            if (t == null || string.IsNullOrEmpty(t.text))
+                continue;
+            string parentName = t.transform.parent != null ? t.transform.parent.name : string.Empty;
+            if (string.Equals(parentName, "OnlineButton", StringComparison.OrdinalIgnoreCase) &&
+                (t.text.Contains("在线模式") || t.text.Contains("線上模式")))
+            {
+                string fixedLabel = ChineseVariantConverter.ApplyVariant("  在线");
+                LocalizationEngine.RememberOriginalText(t, "  Online", fixedLabel);
+                t.text = fixedLabel;
+            }
+            else if (string.Equals(parentName, "LANButton", StringComparison.OrdinalIgnoreCase) &&
+                     (t.text.Contains("局域网模式") || t.text.Contains("區域網路模式")))
+            {
+                string fixedLabel = ChineseVariantConverter.ApplyVariant("  局域网");
+                LocalizationEngine.RememberOriginalText(t, "  LAN", fixedLabel);
+                t.text = fixedLabel;
+            }
+        }
+    }
+
+    private static void FitLoadingBoxText(Transform root)
+    {
+        // LoadingTextContainer is 128.9x36.2; enable auto-sizing on LoadingText so multi-character Chinese
+        // loading/connecting messages stay neatly inside the box frame.
+        var loading = root.Find("MenuContainer/LoadingScreen/LoadingTextContainer/LoadingText")
+                      ?? root.Find("LoadingScreen/LoadingTextContainer/LoadingText");
+        var tmp = loading != null ? loading.GetComponent<TMP_Text>() : null;
+        if (tmp == null)
+            return;
+
+        if (!tmp.enableAutoSizing)
+        {
+            float maxSz = tmp.fontSize > 8f ? tmp.fontSize : 19f;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 10f;
+            tmp.fontSizeMax = maxSz;
+        }
     }
 
     private static void SaveFileSlotOnEnablePostfix(SaveFileUISlot __instance)
@@ -1074,7 +1218,7 @@ internal static class CorePatches
 
     private static void FinishGeneratingLevelPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled)
             return;
 
         TextureEngine.ApplyToLoadedScene();
@@ -1082,7 +1226,7 @@ internal static class CorePatches
 
     private static void DungeonGenerationStatusPostfix(object? status)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || status == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled || status == null)
             return;
 
         if (string.Equals(status.ToString(), "Complete", StringComparison.OrdinalIgnoreCase))
@@ -1091,7 +1235,7 @@ internal static class CorePatches
 
     private static void EntranceTeleportAwakePostfix(EntranceTeleport __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsShipAndSignTexturesEnabled || __instance == null)
             return;
 
         TextureEngine.EnqueueFireExitDoor(__instance);
@@ -1099,7 +1243,7 @@ internal static class CorePatches
 
     private static void SpawnUnlockablePostfix(StartOfRound __instance, int unlockableIndex)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance?.SpawnedShipUnlockables == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled || __instance?.SpawnedShipUnlockables == null)
             return;
 
         if (__instance.SpawnedShipUnlockables.TryGetValue(unlockableIndex, out var go) && go != null)
@@ -1108,7 +1252,7 @@ internal static class CorePatches
 
     private static void AutoParentToShipAwakePostfix(AutoParentToShip __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled || __instance == null)
             return;
 
         TextureEngine.ApplyToHierarchy(__instance.transform, checkFireExitDoors: false);
@@ -1116,7 +1260,7 @@ internal static class CorePatches
 
     private static void PlayerControllerStartPostfix(PlayerControllerB __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || __instance == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsHudAndCutsceneTexturesEnabled || __instance == null)
             return;
 
         TextureEngine.ApplyToPlayerBadges(__instance);
@@ -1124,7 +1268,7 @@ internal static class CorePatches
 
     private static void SwitchSuitForPlayerPostfix(PlayerControllerB player)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value || player == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsHudAndCutsceneTexturesEnabled || player == null)
             return;
 
         TextureEngine.ApplyToPlayerBadges(player);
@@ -1132,7 +1276,7 @@ internal static class CorePatches
 
     private static void SandSpiderStartPostfix(SandSpiderAI __instance)
     {
-        if (!Plugin.IsShuttingDown)
+        if (!Plugin.IsShuttingDown && LethalChineseConfig.IsShipAndSignTexturesEnabled)
             SpiderSafeModeService.Apply(__instance);
     }
 
@@ -1141,7 +1285,8 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || __instance == null)
             return;
 
-        TextureEngine.ApplyToGrabbable(__instance);
+        if (LethalChineseConfig.IsAnyTextureEnabled)
+            TextureEngine.ApplyToGrabbable(__instance);
         // Never mutate itemProperties.toolTips here: vanilla HUDManager.ChangeControlTipMultiple
         // replaces the "[RMB]" placeholder in toolTips with "[LMB]" (or "[R-Trigger]" on controller)
         // at display time, after which our Postfix translates the final control tip cleanly.
@@ -1152,6 +1297,7 @@ internal static class CorePatches
         if (Plugin.IsShuttingDown || __instance == null)
             return;
 
+        TerminalChineseCommandCompat.EnsureTerminalInputFont(__instance);
         LocalizeCatalogueNodes(__instance.enemyFiles);
         LocalizeCatalogueNodes(__instance.logEntryFiles);
     }
@@ -1164,15 +1310,20 @@ internal static class CorePatches
         for (int i = 0; i < nodes.Count; i++)
         {
             var node = nodes[i];
-            if (node == null || !LocalizedCatalogueNodeIds.Add(node.GetInstanceID()))
+            if (node == null)
+                continue;
+            int id = node.GetInstanceID();
+            if (!LocalizedCatalogueNodeIds.Add(id))
                 continue;
 
             string orig = node.creatureName;
             if (string.IsNullOrEmpty(orig) || orig.IndexOf("<color=", StringComparison.OrdinalIgnoreCase) >= 0)
                 continue;
 
-            if (LocalizationEngine.TryTranslateFastExact(orig.Trim(), out var cn))
-                node.creatureName = $"{orig.Trim()} <color=#808080>({cn})</color>";
+            string cleanOrig = orig.Trim();
+            OriginalCatalogueNodes[id] = (node, orig);
+            if (LocalizationEngine.TryTranslateFastExact(cleanOrig, out var cn))
+                node.creatureName = $"{cleanOrig} <color=#808080>({cn})</color>";
         }
     }
 
@@ -1398,11 +1549,16 @@ internal static class CorePatches
             {
                 if (LocalizationEngine.ContainsAsciiLetter(tip.text))
                 {
-                    string tr = DynamicTranslator.TranslateControlTip(tip.text);
-                    if (!string.Equals(tr, tip.text, StringComparison.Ordinal))
+                    string orig = tip.text;
+                    string tr = DynamicTranslator.TranslateControlTip(orig);
+                    if (!string.Equals(tr, orig, StringComparison.Ordinal))
+                    {
                         tip.text = tr;
+                        LocalizationEngine.RememberOriginalText(tip, orig, tr);
+                    }
                 }
                 KeycapTypographyService.ApplyToTipText(tip);
+                LocalizationEngine.UpdateLastTranslated(tip, tip.text);
             }
             finally
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -25,6 +26,7 @@ internal static class ModCompatHooks
 {
     private static bool _startupInstalled;
     private static bool _lethalConfigHooksInstalled;
+    private static bool _lethalConfigFoldInstalled;
     private static bool _modpackStartupInstalled;
     private static bool _inGameInstalled;
     private static bool _modpackInGameInstalled;
@@ -51,6 +53,7 @@ internal static class ModCompatHooks
     private static FieldInfo? _uiSellOvertimeTextField;
     private static bool _coronerDataFieldChecked;
     private static FieldInfo? _coronerLanguageDataField;
+    private static string _currentLethalConfigModGuid = string.Empty;
 
     private static readonly Regex ShotgunAmmoRegex = new(
         @"^Fire\s*\(([^)]+)\)\s*\((ON|OFF)\)\s*:\s*(.+)$",
@@ -72,7 +75,7 @@ internal static class ModCompatHooks
 
     public static void InstallStartupHooks(Harmony harmony)
     {
-        if (_startupInstalled || !LethalChineseConfig.EnableModCompat.Value)
+        if (_startupInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         _startupInstalled = true;
@@ -92,8 +95,9 @@ internal static class ModCompatHooks
                 postfix: nameof(MoreCompanyCrewCountPostfix)))
             count++;
 
-        // 3. LethalConfig — Info box, tooltips, mod info, dialogs
-        if (LethalChineseConfig.EnableLethalConfigTranslation.Value)
+        // 3. LethalConfig — Default-collapsed sections + info box, tooltips, mod info, dialogs
+        count += InstallLethalConfigFoldHooks(harmony);
+        if (LethalChineseConfig.IsLethalConfigTranslationEnabled)
             count += InstallLethalConfigHooks(harmony);
 
         // 4. Coroner — auto-select Coroner's built-in zh-cn strings & supplement 25 missing upstream zh-cn death tags
@@ -132,7 +136,7 @@ internal static class ModCompatHooks
 
     internal static void EnsureLethalConfigHooks(Harmony harmony)
     {
-        if (!LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+        if (!LethalChineseConfig.IsModCompatEnabled || !LethalChineseConfig.IsLethalConfigTranslationEnabled)
             return;
 
         int added = InstallLethalConfigHooks(harmony);
@@ -140,9 +144,27 @@ internal static class ModCompatHooks
             Plugin.Log.LogInfo($"[ModCompat] Installed {added} LethalConfig hook(s).");
     }
 
+    private static int InstallLethalConfigFoldHooks(Harmony harmony)
+    {
+        if (_lethalConfigFoldInstalled)
+            return 0;
+
+        int count = 0;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.ConfigList", "LoadConfigsForMod",
+                postfix: nameof(LethalConfigLoadConfigsPostfix)))
+            count++;
+        if (TryPatch(harmony, "LethalConfig.MonoBehaviours.SectionHeader", "ToggleSection",
+                postfix: nameof(LethalConfigSectionTogglePostfix)))
+            count++;
+
+        if (count > 0)
+            _lethalConfigFoldInstalled = true;
+        return count;
+    }
+
     private static int InstallLethalConfigHooks(Harmony harmony)
     {
-        if (_lethalConfigHooksInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+        if (_lethalConfigHooksInstalled || !LethalChineseConfig.IsModCompatEnabled || !LethalChineseConfig.IsLethalConfigTranslationEnabled)
             return 0;
 
         int count = 0;
@@ -166,7 +188,7 @@ internal static class ModCompatHooks
 
     internal static void EnsureLateStartupHooks(Harmony harmony)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         EnsureFontUpdateCompat(harmony);
@@ -175,25 +197,25 @@ internal static class ModCompatHooks
 
     internal static void EnsureModpackHooks(Harmony harmony)
     {
-        if (!LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (!LethalChineseConfig.IsModCompatEnabled)
             return;
 
         int added = InstallModpackStartupHooks(harmony);
         if (_inGameInstalled)
             added += InstallModpackInGameHooks(harmony);
         if (added > 0)
-            Plugin.Log.LogInfo($"[ModCompat] Installed {added} extended modpack hook(s).");
+            Plugin.Log.LogInfo($"[ModCompat] Installed {added} community mod hook(s).");
     }
 
     private static int InstallModpackStartupHooks(Harmony harmony)
     {
-        if (_modpackStartupInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (_modpackStartupInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return 0;
 
         _modpackStartupInstalled = true;
         int count = 0;
 
-        // LCBetterSaves
+        // LCBetterSaves (exact-type hook: 0 hooks if absent)
         if (TryPatch(harmony, "LCBetterSaves.Plugin", "InitializeBetterSaves", postfix: nameof(BetterSavesInitPostfix)))
             count++;
 
@@ -232,7 +254,7 @@ internal static class ModCompatHooks
 
     internal static bool EnsureFontUpdateCompat(Harmony harmony)
     {
-        if (_fontUpdateFontHookInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (_fontUpdateFontHookInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return false;
 
         try
@@ -280,7 +302,7 @@ internal static class ModCompatHooks
 
     private static bool FontUpdatePatchFontAwakePrefix(TMP_FontAsset? __0)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return true;
 
         if (__0 == null || __0.material == null || FontEngine.IsOurFallbackFont(__0))
@@ -291,13 +313,13 @@ internal static class ModCompatHooks
 
     private static void FontUpdatePatchFontAwakePostfix(TMP_FontAsset? __0)
     {
-        if (!Plugin.IsShuttingDown && LethalChineseConfig.EnableModpackCompat.Value && __0 != null)
+        if (!Plugin.IsShuttingDown && __0 != null)
             FontEngine.RestoreHostFontMaterialAfterThirdParty(__0);
     }
 
     public static void InstallInGameHooks(Harmony harmony)
     {
-        if (_inGameInstalled || !LethalChineseConfig.EnableModCompat.Value)
+        if (_inGameInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         _inGameInstalled = true;
@@ -341,7 +363,7 @@ internal static class ModCompatHooks
 
     private static int InstallModpackInGameHooks(Harmony harmony)
     {
-        if (_modpackInGameInstalled || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (_modpackInGameInstalled || !LethalChineseConfig.IsModCompatEnabled)
             return 0;
 
         _modpackInGameInstalled = true;
@@ -584,7 +606,7 @@ internal static class ModCompatHooks
     // Start runs after BepInEx has loaded optional plugins, including late-loaded HostingUI.
     internal static void InstallLobbyPasswordHooks(Harmony harmony)
     {
-        if (_lobbyPasswordHooksInstalled || Plugin.IsShuttingDown || !LethalChineseConfig.EnableModCompat.Value) return;
+        if (_lobbyPasswordHooksInstalled || Plugin.IsShuttingDown || !LethalChineseConfig.IsModCompatEnabled) return;
         _lobbyPasswordHooksInstalled = true;
         TryPatch(harmony, "LobbyImprovements.HostingUI", "MenuManager_Awake",
             postfix: nameof(LobbyHostPasswordPostfix));
@@ -627,9 +649,231 @@ internal static class ModCompatHooks
             LocalizationEngine.TranslateTree(root.transform);
     }
 
+    private static void LethalConfigLoadConfigsPostfix(object? __instance, object? __0)
+    {
+        if (Plugin.IsShuttingDown)
+            return;
+
+        // Always reset current mod attribution before any early return so MissingText never sticks to a prior mod!
+        _currentLethalConfigModGuid = string.Empty;
+        if (__instance == null || __0 == null)
+            return;
+
+        try
+        {
+            // Determine currently selected Mod GUID first (used for MissingText draft splitting, TW label sync, and folding)
+            bool isOurs = false;
+            var modInfo = __0.GetType().GetField("ModInfo", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(__0);
+            if (modInfo != null)
+            {
+                string? guid = modInfo.GetType().GetProperty("Guid", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(modInfo) as string;
+                _currentLethalConfigModGuid = guid ?? string.Empty;
+                isOurs = string.Equals(guid, PluginInfo.Guid, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // Ensure Traditional Chinese variant also applies to our section headers and action buttons even when
+            // AddSectionButtons is disabled (skip editable input fields and remember Simplified originals for TW -> CN!).
+            if (isOurs && LethalChineseConfig.IsTraditional && __instance is Component lcComp && lcComp != null)
+            {
+                var tmps = lcComp.GetComponentsInChildren<TMP_Text>(true);
+                for (int k = 0; k < tmps.Length; k++)
+                {
+                    var tx = tmps[k];
+                    if (tx == null || string.IsNullOrEmpty(tx.text) || LocalizationEngine.IsEditableInputText(tx))
+                        continue;
+                    string orig = tx.text;
+                    string tw = ChineseVariantConverter.ToTraditional(orig);
+                    if (!string.Equals(tw, orig, StringComparison.Ordinal))
+                    {
+                        LocalizationEngine.RememberOriginalText(tx, orig, tw);
+                        tx.text = tw;
+                    }
+                }
+            }
+
+            // Fix LethalConfig's 12px-tall TMP_Dropdown captionText/itemText dropping CJK glyphs (chars=0)
+            // under Ellipsis overflow, and translate dropdown options cleanly for both CN and TW modes.
+            if (LethalChineseConfig.IsLethalConfigTranslationEnabled && __instance is Component lcDropComp && lcDropComp != null)
+                FixLethalConfigDropdowns(lcDropComp.transform);
+
+            var listType = __instance.GetType();
+            var sectionButtons = listType.GetField("sectionButtons", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as IList;
+            if (sectionButtons == null || sectionButtons.Count == 0)
+                return;
+
+            bool translateButtons = LethalChineseConfig.IsLethalConfigTranslationEnabled;
+            string showLabel = translateButtons ? ChineseVariantConverter.ApplyVariant("展开") : "Show";
+            string hideLabel = translateButtons ? ChineseVariantConverter.ApplyVariant("收起") : "Hide";
+
+            // Respect active search queries (do not re-collapse filtered results)
+            var searchField = listType.GetField("searchInputField", BindingFlags.Public | BindingFlags.Instance)?.GetValue(__instance) as TMP_InputField;
+            bool hasSearchQuery = searchField != null && !string.IsNullOrWhiteSpace(searchField.text);
+
+            // Only fold our sections if LethalConfig has AddSectionButtons enabled so users can expand them
+            bool canFold = isOurs && !hasSearchQuery && IsLethalConfigSectionButtonsEnabled();
+            bool expandDebugOnce = canFold && LethalChineseConfig.ExpandDebugSectionOnNextLoad;
+            if (expandDebugOnce)
+                LethalChineseConfig.ExpandDebugSectionOnNextLoad = false;
+
+            var disabledSections = listType.GetField("disabledSections", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as IList;
+
+            for (int i = 0; i < sectionButtons.Count; i++)
+            {
+                object? sb = sectionButtons[i];
+                if (sb == null) continue;
+                var sbType = sb.GetType();
+                string? secName = sbType.GetField("sectionName", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(sb) as string;
+                var btnText = sbType.GetField("buttonText", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(sb) as TMP_Text;
+                var transforms = sbType.GetField("transformsInSection", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(sb) as IList;
+
+                bool forceExpandDebug = expandDebugOnce &&
+                                        string.Equals(secName, LethalChineseConfig.SectionDebug, StringComparison.Ordinal);
+                bool shouldCollapse = false;
+                if (canFold && !string.IsNullOrEmpty(secName))
+                {
+                    bool keepExpanded = string.Equals(secName, LethalChineseConfig.SectionGeneral, StringComparison.Ordinal) ||
+                                        forceExpandDebug;
+                    shouldCollapse = !keepExpanded;
+                }
+
+                if (forceExpandDebug)
+                {
+                    // Explicitly open [04 Debug] even if user enabled LethalConfig's SectionsDefaultClosed=true
+                    if (transforms != null)
+                    {
+                        for (int t = 0; t < transforms.Count; t++)
+                        {
+                            if (transforms[t] is Transform tr && tr != null)
+                                tr.gameObject.SetActive(true);
+                        }
+                    }
+
+                    if (disabledSections != null && disabledSections.Contains(secName))
+                        disabledSections.Remove(secName);
+
+                    if (btnText != null)
+                    {
+                        FontEngine.EnsureFontAssetHasChineseFallback(btnText.font);
+                        btnText.text = hideLabel;
+                    }
+                }
+                else if (shouldCollapse)
+                {
+                    if (transforms != null)
+                    {
+                        for (int t = 0; t < transforms.Count; t++)
+                        {
+                            if (transforms[t] is Transform tr && tr != null)
+                                tr.gameObject.SetActive(false);
+                        }
+                    }
+
+                    if (disabledSections != null && !disabledSections.Contains(secName))
+                        disabledSections.Add(secName);
+
+                    if (btnText != null)
+                    {
+                        FontEngine.EnsureFontAssetHasChineseFallback(btnText.font);
+                        btnText.text = showLabel;
+                    }
+                }
+                else if (translateButtons && btnText != null)
+                {
+                    FontEngine.EnsureFontAssetHasChineseFallback(btnText.font);
+                    string cur = btnText.text ?? string.Empty;
+                    if (cur.Equals("Hide", StringComparison.OrdinalIgnoreCase) || cur == "隐藏" || cur == "隱藏")
+                        btnText.text = hideLabel;
+                    else if (cur.Equals("Show", StringComparison.OrdinalIgnoreCase) || cur == "显示" || cur == "顯示")
+                        btnText.text = showLabel;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static void FixLethalConfigDropdowns(Transform root)
+    {
+        var dropdowns = root.GetComponentsInChildren<TMP_Dropdown>(true);
+        for (int i = 0; i < dropdowns.Length; i++)
+        {
+            var dd = dropdowns[i];
+            if (dd == null)
+                continue;
+            ExpandDropdownLabelMargins(dd.captionText);
+            ExpandDropdownLabelMargins(dd.itemText);
+        }
+
+        LocalizationEngine.TranslateDropdowns(root);
+
+        for (int i = 0; i < dropdowns.Length; i++)
+        {
+            var dd = dropdowns[i];
+            if (dd?.captionText != null)
+            {
+                dd.RefreshShownValue();
+                dd.captionText.ForceMeshUpdate(true, true);
+            }
+        }
+    }
+
+    private static void ExpandDropdownLabelMargins(TMP_Text? label)
+    {
+        if (label == null)
+            return;
+
+        FontEngine.EnsureFontAssetHasChineseFallback(label.font);
+        label.enableWordWrapping = false;
+        // LethalConfig's TMP_Dropdown caption/item rects are 12px tall at 12pt with Ellipsis overflow,
+        // which causes TMP to drop all CJK fallback glyphs (chars=0) when CJK lineHeight > 12px.
+        // Expanding negative top/bottom layout margin preserves horizontal Ellipsis truncation while
+        // giving CJK glyphs enough vertical layout room inside the dropdown box.
+        var m = label.margin;
+        if (m.y > -4f || m.w > -4f)
+            label.margin = new Vector4(m.x, Math.Min(m.y, -4f), m.z, Math.Min(m.w, -4f));
+    }
+
+    private static void LethalConfigSectionTogglePostfix(object? __instance)
+    {
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsLethalConfigTranslationEnabled || __instance == null)
+            return;
+
+        try
+        {
+            var btnText = __instance.GetType().GetField("buttonTextMesh", BindingFlags.Public | BindingFlags.Instance)?.GetValue(__instance) as TMP_Text;
+            if (btnText == null)
+                return;
+
+            FontEngine.EnsureFontAssetHasChineseFallback(btnText.font);
+            string cur = btnText.text ?? string.Empty;
+            if (cur.Equals("Hide", StringComparison.OrdinalIgnoreCase) || cur == "隐藏" || cur == "隱藏")
+                btnText.text = ChineseVariantConverter.ApplyVariant("收起");
+            else if (cur.Equals("Show", StringComparison.OrdinalIgnoreCase) || cur == "显示" || cur == "顯示")
+                btnText.text = ChineseVariantConverter.ApplyVariant("展开");
+        }
+        catch { }
+    }
+
+    private static bool IsLethalConfigSectionButtonsEnabled()
+    {
+        try
+        {
+            var cfgType = LethalChineseConfig.FindType("LethalConfig.Configs");
+            var prop = cfgType?.GetProperty("AddSectionButtons", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            object? entry = prop?.GetValue(null);
+            if (entry == null)
+                return true;
+            object? val = entry.GetType().GetProperty("Value", BindingFlags.Public | BindingFlags.Instance)?.GetValue(entry);
+            return val is not bool b || b;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     private static void LethalConfigModInfoPostfix(ref string __result)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__result))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsLethalConfigTranslationEnabled || string.IsNullOrEmpty(__result))
             return;
 
         __result = __result.Replace(
@@ -639,11 +883,15 @@ internal static class ModCompatHooks
 
     private static void LethalConfigInfoPrefix(ref string __0)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__0))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsLethalConfigTranslationEnabled || string.IsNullOrEmpty(__0))
             return;
 
-        Action<string>? observer = LethalChineseConfig.CollectMissing.Value
-            ? line => MissingText.Observe("LethalConfig", line, LocalizationEngine.Translate(line), explicitSource: "mod:LethalConfig")
+        string targetSource = !string.IsNullOrEmpty(_currentLethalConfigModGuid)
+            ? "modcfg:" + _currentLethalConfigModGuid
+            : "mod:LethalConfig";
+
+        Action<string>? observer = LethalChineseConfig.IsCollectMissingEnabled
+            ? text => MissingText.Observe("LethalConfig", text, text, explicitSource: targetSource)
             : null;
 
         __0 = LethalConfigTextFormatter.FormatConfigInfo(__0, observer);
@@ -651,7 +899,7 @@ internal static class ModCompatHooks
 
     private static void LethalConfigTooltipPrefix(ref string __0)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value || string.IsNullOrEmpty(__0))
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsLethalConfigTranslationEnabled || string.IsNullOrEmpty(__0))
             return;
 
         const string prefix = "<b>Modifying this entry is currently disabled:</b>";
@@ -670,13 +918,13 @@ internal static class ModCompatHooks
 
     private static void LethalConfigOpenComponentPostfix(object? __instance)
     {
-        if (!Plugin.IsShuttingDown && LethalChineseConfig.EnableLethalConfigTranslation.Value && __instance is Component comp && comp != null)
+        if (!Plugin.IsShuttingDown && LethalChineseConfig.IsLethalConfigTranslationEnabled && __instance is Component comp && comp != null)
             LocalizationEngine.TranslateTree(comp.transform);
     }
 
     private static void LethalConfigNotificationPrefix(ref string text, ref string button)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableLethalConfigTranslation.Value)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsLethalConfigTranslationEnabled)
             return;
 
         if (!string.IsNullOrEmpty(text))
@@ -687,7 +935,7 @@ internal static class ModCompatHooks
 
     private static void BetterSavesInitPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return;
 
         var panel = GameObject.Find("Canvas/MenuContainer/LobbyHostSettings/FilesPanel");
@@ -697,7 +945,7 @@ internal static class ModCompatHooks
 
     private static void QuickSellFancyChatPrefix(ref string message, ref string title)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return;
 
         if (!string.IsNullOrEmpty(title))
@@ -708,7 +956,7 @@ internal static class ModCompatHooks
 
     private static void TooManyEmotesLateUpdatePrefix(PlayerControllerB __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
+        if (Plugin.IsShuttingDown || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
             return;
 
         var tip = __instance.cursorTip;
@@ -721,7 +969,7 @@ internal static class ModCompatHooks
 
     private static void TooManyEmotesLateUpdatePostfix(PlayerControllerB __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
+        if (Plugin.IsShuttingDown || __instance == null || __instance != GameNetworkManager.Instance?.localPlayerController)
             return;
 
         var tip = __instance.cursorTip;
@@ -818,7 +1066,7 @@ internal static class ModCompatHooks
 
     private static void ShipLootCruiserPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return;
 
         try
@@ -842,7 +1090,7 @@ internal static class ModCompatHooks
 
     private static void UISellTrackerPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (Plugin.IsShuttingDown)
             return;
 
         try
@@ -912,7 +1160,7 @@ internal static class ModCompatHooks
 
     private static void LethalSpongeResizeTexturesPostfix()
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsAnyTextureEnabled)
             return;
 
         TextureEngine.ReapplyKnownMaterials();
@@ -920,7 +1168,7 @@ internal static class ModCompatHooks
 
     private static void BrutalCompanyUiStartPostfix(object? __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null)
+        if (Plugin.IsShuttingDown || __instance == null)
             return;
 
         try

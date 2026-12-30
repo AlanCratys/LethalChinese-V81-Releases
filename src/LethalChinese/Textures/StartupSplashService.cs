@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using LethalChinese.Config;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -29,6 +30,8 @@ internal static class StartupSplashService
     public static void Initialize(MonoBehaviour host, string pluginRoot)
     {
         Shutdown();
+        if (!LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
+            return;
 
         string path = Path.Combine(pluginRoot, "assets", "textures", LocalizedFileName);
         if (!File.Exists(path))

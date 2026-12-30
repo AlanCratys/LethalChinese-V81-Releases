@@ -214,7 +214,15 @@ internal static class DynamicTranslator
         RegexOptions.None);
 
     private static readonly Regex CompanyBuyingRegex = new(
-        @"^The Company\s*//\s*Buying at\s*(\d+%?)$",
+        @"^(\*\s*)?The Company(?:\s+building)?\s*//\s*Buying at\s*(\d+%?)\.?$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex StoreCatalogLineRegex = new(
+        @"^(\*\s*)(.+?)\s+//\s+Price:\s*(\$\d+)(?:\s+\((\d+)%\s*OFF!?\))?\s*$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex HelpCommandsListRegex = new(
+        @"^To see the list of (.{1,48}) commands\.?$",
         RegexOptions.IgnoreCase);
 
     private static readonly Regex WeightUnitRegex = new(
@@ -222,7 +230,7 @@ internal static class DynamicTranslator
         RegexOptions.IgnoreCase);
 
     private static readonly Regex PlanetLabelRegex = new(
-        @"^(\s*)(ORBITING|CELESTIAL BODY|CELESTIAL_BODY|POPULATION|CONDITIONS|HISTORY|FAUNA|HAZARD LEVEL|RISK LEVEL|WEATHER|CURRENT TIME|ROUTING COST)\s*:\s*(.*)$",
+        @"^(\s*)(ORBITING|CELESTIAL BODY|CELESTIAL_BODY|POPULATION|CONDITIONS|CONDITION|CREW|HISTORY|FAUNA|HAZARD LEVEL|RISK LEVEL|WEATHER|CURRENT TIME|ROUTING COST)\s*:\s*(.*)$",
         RegexOptions.IgnoreCase);
 
     private static readonly Regex ChatSystemSuffixRegex = new(
@@ -283,6 +291,27 @@ internal static class DynamicTranslator
 
     private static readonly Regex TerminalItemsOnRouteRegex = new(
         @"^(\d+) purchased items? on route\.$",
+        RegexOptions.IgnoreCase);
+
+    // LethalLevelLoader & Wesley dynamic terminal route/locked/simulate/discovery lines
+    private static readonly Regex LllRouteLockedRegex = new(
+        @"^Route to (.{1,64}) is currently locked\.$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex LllSimulatingArrivalRegex = new(
+        @"^Simulating arrival to (.{1,64})$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex LllRouteCostWeatherRegex = new(
+        @"^The cost to route to (.{1,64}) is (\[totalCost\]|\$\d+)\. It is currently (.{1,64}?)(?:\s+weather)? on this moon\.$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex LllRoutingAutopilotBalanceRegex = new(
+        @"^Routing autopilot to (.{1,64}?)\.?\s+Your new balance is (\[playerCredits\]|\$\d+)\.?$",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex WesleyDiscoveredMoonRegex = new(
+        @"^(Discovered|Failsafe moon unlocked)\s*:\s*(.{1,64})$",
         RegexOptions.IgnoreCase);
 
     private static readonly Regex TerminalWeekdayWordRegex = new(
@@ -408,6 +437,8 @@ internal static class DynamicTranslator
         ["CELESTIAL_BODY"] = "天体",
         ["POPULATION"] = "人口",
         ["CONDITIONS"] = "环境",
+        ["CONDITION"] = "状况",
+        ["CREW"] = "船员",
         ["HISTORY"] = "历史",
         ["FAUNA"] = "生态",
         ["HAZARD LEVEL"] = "危险等级",
@@ -570,6 +601,7 @@ internal static class DynamicTranslator
         ["Forsaken"] = "遗弃之地",
         ["Hallowed"] = "万圣异象",
         ["Hurricane"] = "飓风",
+        ["Minefield"] = "雷区",
         ["MajoraMoon"] = "马祖拉之月",
         ["Majora Moon"] = "马祖拉之月",
         ["Majora Chaos"] = "马祖拉混沌",
@@ -587,7 +619,7 @@ internal static class DynamicTranslator
     // Longest-first weather token matcher for combined / colored / progressing weather expressions
     // (e.g. "<color=#FF0000>Eclipsed</color> + <color=#0088FF>Flooded</color>", "Foggy > None", "Stormy ?").
     private static readonly Regex ModdedWeatherTokenRegex = new(
-        @"\b(Aurora Borealis|Eclipsed Flare|Majora Chaos|Meteor Shower|MeteorShower|Majora Moon|MajoraMoon|Dust Clouds|DustClouds|Solar Flare|SolarFlare|Toxic Smog|ToxicSmog|Earthquakes|Earthquake|Uncertain|Hurricane|Heatwave|Blizzard|Snowfall|Blackout|Eclipsed|Forsaken|Hallowed|Flooded|Unknown|Stormy|Cloudy|Rainy|Foggy|Windy|Clear|Mild|None)\b",
+        @"\b(Aurora Borealis|Eclipsed Flare|Majora Chaos|Meteor Shower|MeteorShower|Majora Moon|MajoraMoon|Dust Clouds|DustClouds|Solar Flare|SolarFlare|Toxic Smog|ToxicSmog|Earthquakes|Earthquake|Uncertain|Hurricane|Minefield|Heatwave|Blizzard|Snowfall|Blackout|Eclipsed|Forsaken|Hallowed|Flooded|Unknown|Stormy|Cloudy|Rainy|Foggy|Windy|Clear|Mild|None)\b",
         RegexOptions.IgnoreCase);
 
     private static readonly Dictionary<string, string> PlayerNoteTokens = new(StringComparer.OrdinalIgnoreCase)
@@ -810,7 +842,7 @@ internal static class DynamicTranslator
 
     public static bool TryTranslateWeatherWord(string word, out string translated)
     {
-        if (TryLookupWeatherRaw(word.Trim(), ModLocaleRegistry.IsModpackCompatEnabled, out var cn))
+        if (TryLookupWeatherRaw(word.Trim(), ModLocaleRegistry.IsModpackCompatEnabled || ModLocaleRegistry.IsWeatherModActive, out var cn))
         {
             translated = ChineseVariantConverter.ApplyVariant(cn);
             return true;
@@ -822,14 +854,14 @@ internal static class DynamicTranslator
     /// <summary>
     /// Translates single, combined ("Eclipsed + Flooded"), progressing ("Foggy > None"), uncertain ("Rainy ?"),
     /// or rich-text-colored ("&lt;color=#...&gt;Stormy&lt;/color&gt;") weather expressions while leaving tags untouched.
-    /// Modded weather names only activate when EnableModpackCompat is enabled.
+    /// Modded weather names activate automatically when WeatherRegistry/WeatherTweaks/LethalElements is detected or EnableModpackCompat is enabled.
     /// </summary>
     public static string TranslateWeatherExpression(string raw)
     {
         if (string.IsNullOrEmpty(raw))
             return raw;
 
-        bool modpack = ModLocaleRegistry.IsModpackCompatEnabled;
+        bool modpack = ModLocaleRegistry.IsModpackCompatEnabled || ModLocaleRegistry.IsWeatherModActive;
         if (TryLookupWeatherRaw(raw.Trim(), modpack, out var exact))
             return ChineseVariantConverter.ApplyVariant(exact);
 
@@ -916,9 +948,13 @@ internal static class DynamicTranslator
         if (trimmed.Length == 0 || !LocalizationEngine.ContainsAsciiLetter(trimmed))
             return line;
 
-        // 1. Direct lookup first
+        // 1. Direct lookup first (already materialized in active variant)
         if (LocalizationEngine.TryLookupExact(trimmed, out var direct))
-            return ChineseVariantConverter.ApplyVariant(direct);
+            return direct;
+
+        // 1b. Custom/addon regex rules win before built-in dynamic/control-tip partial matching
+        if (LocalizationEngine.TryTranslateCustomRegex(trimmed, out var customHit))
+            return customHit;
 
         // 2. Cooldown / Picking lock / Change suit
         var m = CooldownRegex.Match(trimmed);
@@ -934,7 +970,7 @@ internal static class DynamicTranslator
         {
             string suit = m.Groups[1].Value.Trim();
             string suitCn = LocalizationEngine.TryLookupExact(suit, out var s) ? s : suit;
-            return ChineseVariantConverter.ApplyVariant($"更换服装：{suitCn}");
+            return ChineseVariantConverter.ApplyVariant("更换服装：") + suitCn;
         }
 
         // 3. "<Action> : [<Key>] (Hold)?"
@@ -942,29 +978,29 @@ internal static class DynamicTranslator
         if (m.Success)
         {
             string action = m.Groups[1].Value.Trim();
-            string key = LocalizeKeycapToken(m.Groups[2].Value, out bool inlineHold);
-            string hold = inlineHold || m.Groups[3].Success ? "（长按）" : string.Empty;
+            string key = ChineseVariantConverter.ApplyVariant(LocalizeKeycapToken(m.Groups[2].Value, out bool inlineHold));
+            string hold = inlineHold || m.Groups[3].Success ? ChineseVariantConverter.ApplyVariant("（长按）") : string.Empty;
 
             string actionCn = TranslateActionPhrase(action);
             if (!string.Equals(actionCn, action, StringComparison.Ordinal) ||
                 !string.Equals(key, m.Groups[2].Value, StringComparison.Ordinal) ||
                 m.Groups[3].Success)
-                return ChineseVariantConverter.ApplyVariant($"{actionCn} : {key}{hold}");
+                return $"{actionCn} : {key}{hold}";
         }
 
         // 4. "[<Key>] <Action> (Hold)?"
         m = KeyFirstActionRegex.Match(trimmed);
         if (m.Success)
         {
-            string key = LocalizeKeycapToken(m.Groups[1].Value, out bool inlineHold);
+            string key = ChineseVariantConverter.ApplyVariant(LocalizeKeycapToken(m.Groups[1].Value, out bool inlineHold));
             string action = m.Groups[2].Value.Trim();
-            string hold = inlineHold || m.Groups[3].Success ? "（长按）" : string.Empty;
+            string hold = inlineHold || m.Groups[3].Success ? ChineseVariantConverter.ApplyVariant("（长按）") : string.Empty;
 
             string actionCn = TranslateActionPhrase(action);
             if (!string.Equals(actionCn, action, StringComparison.Ordinal) ||
                 !string.Equals(key, m.Groups[1].Value, StringComparison.Ordinal) ||
                 m.Groups[3].Success)
-                return ChineseVariantConverter.ApplyVariant($"{key} {actionCn}{hold}");
+                return $"{key} {actionCn}{hold}";
         }
 
         // 5. Bracketed status prompt ("[Ship in motion]", "[ Randomize ]", "[Wait for ship to land]")
@@ -975,7 +1011,7 @@ internal static class DynamicTranslator
             string inner = m.Groups[2].Value;
             string trailPad = m.Groups[3].Value;
             if (LocalizationEngine.TryLookupExact(inner, out var innerCn))
-                return ChineseVariantConverter.ApplyVariant($"[{leadPad}{innerCn}{trailPad}]");
+                return $"[{leadPad}{innerCn}{trailPad}]";
         }
 
         return allowFallbackTranslate ? LocalizationEngine.Translate(line) : line;
@@ -1039,6 +1075,7 @@ internal static class DynamicTranslator
 
         return raw.IndexOf("POPULATION:", StringComparison.OrdinalIgnoreCase) >= 0 ||
                raw.IndexOf("CONDITIONS:", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               raw.IndexOf("CONDITION:", StringComparison.OrdinalIgnoreCase) >= 0 ||
                raw.IndexOf("HISTORY:", StringComparison.OrdinalIgnoreCase) >= 0 ||
                raw.IndexOf("FAUNA:", StringComparison.OrdinalIgnoreCase) >= 0 ||
                raw.IndexOf("ORBITING:", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -1215,6 +1252,12 @@ internal static class DynamicTranslator
         {
             if (val.Equals("Safe", StringComparison.OrdinalIgnoreCase))
                 return "安全";
+            if (val.Equals("B.. for Bees", StringComparison.OrdinalIgnoreCase))
+                return "B……全是蜜蜂";
+            if (val.Equals("QUACK", StringComparison.OrdinalIgnoreCase))
+                return "嘎嘎";
+            if (val.Equals("I see you", StringComparison.OrdinalIgnoreCase))
+                return "我看见你了";
             return val.ToUpperInvariant() switch
             {
                 "A" => "Ａ",
@@ -1523,12 +1566,50 @@ internal static class DynamicTranslator
             return true;
         }
 
-        // "The Company // Buying at 53%"
+        // "The Company // Buying at 53%" and "* The Company building //  Buying at 30%."
         var cb = CompanyBuyingRegex.Match(trimmed);
         if (cb.Success)
         {
-            result = ChineseVariantConverter.ApplyVariant($"公司大楼 // 当前收购价 {cb.Groups[1].Value}");
+            string star = cb.Groups[1].Success ? "* " : string.Empty;
+            string dot = cb.Groups[1].Success ? "。" : string.Empty;
+            result = ChineseVariantConverter.ApplyVariant($"{star}公司大楼 // 当前收购价 {cb.Groups[2].Value}{dot}");
             return true;
+        }
+
+        // Vanilla / non-TerminalFormatter store lines: "* Walkie-talkie  //  Price: $10   (20% OFF!)"
+        if (trimmed[0] == '*' && trimmed.IndexOf("Price:", StringComparison.OrdinalIgnoreCase) > 0)
+        {
+            var sc = StoreCatalogLineRegex.Match(trimmed);
+            if (sc.Success)
+            {
+                string rawItem = sc.Groups[2].Value.Trim();
+                string displayItem = rawItem;
+                if (!ChinesePinyinHelper.ContainsCjk(rawItem) &&
+                    LocalizationEngine.TryLookupExact(rawItem, out var cnItem) &&
+                    !string.IsNullOrEmpty(cnItem) &&
+                    !string.Equals(cnItem, rawItem, StringComparison.OrdinalIgnoreCase))
+                {
+                    displayItem = $"{rawItem} ({cnItem})";
+                }
+                string sale = sc.Groups[4].Success ? $"   (立减 {sc.Groups[4].Value}%！)" : string.Empty;
+                result = ChineseVariantConverter.ApplyVariant($"{sc.Groups[1].Value}{displayItem}  //  价格：{sc.Groups[3].Value}{sale}");
+                return true;
+            }
+        }
+
+        // Modded HELP descriptions: "To see the list of SellMyScrap v73+ commands."
+        if (trimmed.StartsWith("To see the list of ", StringComparison.OrdinalIgnoreCase))
+        {
+            var hc = HelpCommandsListRegex.Match(trimmed);
+            if (hc.Success)
+            {
+                string subject = hc.Groups[1].Value.Trim();
+                if (subject.Equals("other", StringComparison.OrdinalIgnoreCase))
+                    result = ChineseVariantConverter.ApplyVariant("查看其他可用终端指令列表。");
+                else
+                    result = ChineseVariantConverter.ApplyVariant($"查看 {subject} 可用指令列表。");
+                return true;
+            }
         }
 
         // "SOLD SCRAP: $0"
@@ -1959,6 +2040,11 @@ internal static class DynamicTranslator
             return true;
         }
 
+        // LethalLevelLoader & Wesley dynamic route / locked / simulate / discovery lines (formats moon + weather names)
+        if ((ModLocaleRegistry.IsLllOrWesleyActive || ModLocaleRegistry.IsModpackCompatEnabled) &&
+            TryTranslateLllOrWesleyRouteLine(trimmed, out result))
+            return true;
+
         // OpenBodyCams dynamic price ("Body cam $200")
         var bcp = BodyCamPriceRegex.Match(trimmed);
         if (bcp.Success)
@@ -1995,6 +2081,75 @@ internal static class DynamicTranslator
             if (!string.Equals(p, trimmed, StringComparison.Ordinal))
             {
                 result = p;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryTranslateLllOrWesleyRouteLine(string trimmed, out string result)
+    {
+        result = trimmed;
+        if (trimmed.Length < 12)
+            return false;
+
+        char c0 = char.ToUpperInvariant(trimmed[0]);
+        if (c0 == 'R')
+        {
+            var ml = LllRouteLockedRegex.Match(trimmed);
+            if (ml.Success)
+            {
+                string moon = LocalizationEngine.FormatMoonName(ml.Groups[1].Value.Trim());
+                result = ChineseVariantConverter.ApplyVariant($"前往 {moon} 的航线目前处于锁定状态。");
+                return true;
+            }
+
+            var ma = LllRoutingAutopilotBalanceRegex.Match(trimmed);
+            if (ma.Success)
+            {
+                string moon = LocalizationEngine.FormatMoonName(ma.Groups[1].Value.Trim().TrimEnd('.'));
+                result = ChineseVariantConverter.ApplyVariant($"正在将自动驾驶目的地设为 {moon}。您当前的余额为 {ma.Groups[2].Value}。");
+                return true;
+            }
+        }
+        else if (c0 == 'S')
+        {
+            var ms = LllSimulatingArrivalRegex.Match(trimmed);
+            if (ms.Success)
+            {
+                string moon = LocalizationEngine.FormatMoonName(ms.Groups[1].Value.Trim());
+                result = ChineseVariantConverter.ApplyVariant($"正在模拟抵达 {moon}");
+                return true;
+            }
+        }
+        else if (c0 == 'T')
+        {
+            var mc = LllRouteCostWeatherRegex.Match(trimmed);
+            if (mc.Success)
+            {
+                string moon = LocalizationEngine.FormatMoonName(mc.Groups[1].Value.Trim());
+                string rawWeather = mc.Groups[3].Value.Trim();
+                string weather = TranslateWeatherExpression(rawWeather);
+                if (string.Equals(weather, rawWeather, StringComparison.Ordinal) &&
+                    LocalizationEngine.TryLookupExact(rawWeather, out var exactW))
+                {
+                    weather = exactW;
+                }
+                result = ChineseVariantConverter.ApplyVariant($"设定航线前往 {moon} 的费用为 {mc.Groups[2].Value}。该星球当前天气为：{weather}。");
+                return true;
+            }
+        }
+        else if (ModLocaleRegistry.IsWesleyActive && (c0 == 'D' || c0 == 'F'))
+        {
+            var md = WesleyDiscoveredMoonRegex.Match(trimmed);
+            if (md.Success)
+            {
+                string prefix = md.Groups[1].Value.StartsWith("F", StringComparison.OrdinalIgnoreCase)
+                    ? "已恢复解锁星球："
+                    : "发现新航线：";
+                string moon = LocalizationEngine.FormatMoonName(md.Groups[2].Value.Trim());
+                result = ChineseVariantConverter.ApplyVariant(prefix + moon);
                 return true;
             }
         }

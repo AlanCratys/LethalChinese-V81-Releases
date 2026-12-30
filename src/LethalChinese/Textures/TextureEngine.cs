@@ -98,80 +98,93 @@ internal static class TextureEngine
         }
     }
 
-    private static readonly Dictionary<string, TexturePatchSpec[]> PatchedTextureMap = new(StringComparer.OrdinalIgnoreCase)
+    private enum TextureCategory
     {
-        ["CompanyCruiserCombined4DiffuseDirtyV2"] = new[]
+        Cruiser = 0,
+        ItemProp = 1,
+        ShipAndSign = 2,
+        HudAndCutscene = 3
+    }
+
+    private readonly struct PatchedTextureEntry
+    {
+        public readonly TextureCategory Category;
+        public readonly TexturePatchSpec[] Patches;
+
+        public PatchedTextureEntry(TextureCategory category, params TexturePatchSpec[] patches)
         {
+            Category = category;
+            Patches = patches;
+        }
+    }
+
+    private readonly struct TextureAssetEntry
+    {
+        public readonly TextureCategory Category;
+        public readonly string FileName;
+
+        public TextureAssetEntry(TextureCategory category, string fileName)
+        {
+            Category = category;
+            FileName = fileName;
+        }
+    }
+
+    private static bool IsCategoryEnabled(TextureCategory category) => category switch
+    {
+        TextureCategory.Cruiser => LethalChineseConfig.IsCruiserTexturesEnabled,
+        TextureCategory.ItemProp => LethalChineseConfig.IsItemPropTexturesEnabled,
+        TextureCategory.ShipAndSign => LethalChineseConfig.IsShipAndSignTexturesEnabled,
+        TextureCategory.HudAndCutscene => LethalChineseConfig.IsHudAndCutsceneTexturesEnabled,
+        _ => false
+    };
+
+    private static readonly Dictionary<string, PatchedTextureEntry> PatchedTextureMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CompanyCruiserCombined4DiffuseDirtyV2"] = new(TextureCategory.Cruiser,
             new TexturePatchSpec("CruiserIntactDoorsPatch.png", 0f / 4096f, 3072f / 4096f, 1024f / 4096f, 640f / 4096f),
-            new TexturePatchSpec("CruiserIntactCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)
-        },
-        ["CompanyCruiserCombined4Diffuse 1"] = new[]
-        {
+            new TexturePatchSpec("CruiserIntactCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)),
+        ["CompanyCruiserCombined4Diffuse 1"] = new(TextureCategory.Cruiser,
             new TexturePatchSpec("CruiserDestroyedDoorsPatch.png", 0f / 4096f, 3072f / 4096f, 1024f / 4096f, 640f / 4096f),
-            new TexturePatchSpec("CruiserDestroyedCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)
-        },
-        ["CoffeeMugTex"] = new[]
-        {
-            new TexturePatchSpec("CoffeeMug1Patch.png", 62f / 1024f, 706f / 1024f, 208f / 1024f, 198f / 1024f)
-        },
-        ["CoffeeMugTex 2"] = new[]
-        {
-            new TexturePatchSpec("CoffeeMugMorningPatch.png", 28f / 1024f, 684f / 1024f, 296f / 1024f, 262f / 1024f)
-        },
-        ["PillBottleTextureB"] = new[]
-        {
+            new TexturePatchSpec("CruiserDestroyedCautionPatch.png", 1876f / 4096f, 2100f / 4096f, 64f / 4096f, 128f / 4096f)),
+        ["CoffeeMugTex"] = new(TextureCategory.ItemProp,
+            new TexturePatchSpec("CoffeeMug1Patch.png", 62f / 1024f, 706f / 1024f, 208f / 1024f, 198f / 1024f)),
+        ["CoffeeMugTex 2"] = new(TextureCategory.ItemProp,
+            new TexturePatchSpec("CoffeeMugMorningPatch.png", 28f / 1024f, 684f / 1024f, 296f / 1024f, 262f / 1024f)),
+        ["PillBottleTextureB"] = new(TextureCategory.ItemProp,
             new TexturePatchSpec("PillBottleLabelPatch.png", 834f / 1024f, 30f / 1024f, 190f / 1024f, 278f / 1024f),
-            new TexturePatchSpec("PillBottleSeamPatch.png", 254f / 1024f, 440f / 1024f, 22f / 1024f, 122f / 1024f)
-        },
-        ["ElevatorControlPanelTex"] = new[]
-        {
+            new TexturePatchSpec("PillBottleSeamPatch.png", 254f / 1024f, 440f / 1024f, 22f / 1024f, 122f / 1024f)),
+        ["ElevatorControlPanelTex"] = new(TextureCategory.ShipAndSign,
             new TexturePatchSpec("ElevatorPanelTopMidPatch.png", 422f / 1024f, 61f / 1024f, 23f / 1024f, 102f / 1024f),
             new TexturePatchSpec("ElevatorPanelTopRightPatch.png", 720f / 1024f, 68f / 1024f, 23f / 1024f, 105f / 1024f),
             new TexturePatchSpec("ElevatorPanelMidRightPatch.png", 654f / 1024f, 254f / 1024f, 24f / 1024f, 107f / 1024f),
-            new TexturePatchSpec("ElevatorPanelBotMidPatch.png", 452f / 1024f, 848f / 1024f, 24f / 1024f, 104f / 1024f)
-        },
-        ["BalloonsTex"] = new[]
-        {
+            new TexturePatchSpec("ElevatorPanelBotMidPatch.png", 452f / 1024f, 848f / 1024f, 24f / 1024f, 104f / 1024f)),
+        ["BalloonsTex"] = new(TextureCategory.ItemProp,
             new TexturePatchSpec("BalloonsLeftPatch.png", 638f / 2048f, 1176f / 2048f, 172f / 2048f, 128f / 2048f),
-            new TexturePatchSpec("BalloonsRightPatch.png", 926f / 2048f, 1168f / 2048f, 128f / 2048f, 128f / 2048f)
-        },
-        ["HairdryerTex"] = new[]
-        {
-            new TexturePatchSpec("HairdryerSwitchPatch.png", 670f / 1024f, 248f / 1024f, 54f / 1024f, 96f / 1024f)
-        },
-        ["DrillPumpTex"] = new[]
-        {
-            new TexturePatchSpec("DrillPumpPatch.png", 316f / 1024f, 738f / 1024f, 264f / 1024f, 138f / 1024f)
-        },
-        ["GiantDrillTex"] = new[]
-        {
+            new TexturePatchSpec("BalloonsRightPatch.png", 926f / 2048f, 1168f / 2048f, 128f / 2048f, 128f / 2048f)),
+        ["HairdryerTex"] = new(TextureCategory.ItemProp,
+            new TexturePatchSpec("HairdryerSwitchPatch.png", 670f / 1024f, 248f / 1024f, 54f / 1024f, 96f / 1024f)),
+        ["DrillPumpTex"] = new(TextureCategory.ShipAndSign,
+            new TexturePatchSpec("DrillPumpPatch.png", 316f / 1024f, 738f / 1024f, 264f / 1024f, 138f / 1024f)),
+        ["GiantDrillTex"] = new(TextureCategory.ShipAndSign,
             new TexturePatchSpec("GiantDrillGraffitiPatch.png", 1028f / 2048f, 598f / 2048f, 86f / 2048f, 66f / 2048f),
-            new TexturePatchSpec("GiantDrillBatteryPatch.png", 1070f / 2048f, 834f / 2048f, 134f / 2048f, 228f / 2048f)
-        },
-        ["StunGrenadeTex"] = new[]
-        {
+            new TexturePatchSpec("GiantDrillBatteryPatch.png", 1070f / 2048f, 834f / 2048f, 134f / 2048f, 228f / 2048f)),
+        ["StunGrenadeTex"] = new(TextureCategory.ItemProp,
             new TexturePatchSpec("StunGrenadeMainPatch.png", 334f / 1024f, 266f / 1024f, 69f / 1024f, 228f / 1024f),
             new TexturePatchSpec("StunGrenadeSmallPatch.png", 708f / 1024f, 532f / 1024f, 66f / 1024f, 62f / 1024f),
-            new TexturePatchSpec("StunGrenadeBotPatch.png", 172f / 1024f, 880f / 1024f, 50f / 1024f, 82f / 1024f)
-        },
-        ["TelevisionTex"] = new[]
-        {
-            new TexturePatchSpec("TelevisionLabelPatch.png", 122f / 1024f, 988f / 1024f, 132f / 1024f, 30f / 1024f)
-        },
-        ["MicrowaveTexLG"] = new[]
-        {
-            new TexturePatchSpec("MicrowavePlatePatch.png", 92f / 2048f, 1628f / 2048f, 326f / 2048f, 328f / 2048f)
-        },
-        ["MiscBathroomTex"] = new[]
-        {
+            new TexturePatchSpec("StunGrenadeBotPatch.png", 172f / 1024f, 880f / 1024f, 50f / 1024f, 82f / 1024f)),
+        ["TelevisionTex"] = new(TextureCategory.ShipAndSign,
+            new TexturePatchSpec("TelevisionLabelPatch.png", 122f / 1024f, 988f / 1024f, 132f / 1024f, 30f / 1024f)),
+        ["MicrowaveTexLG"] = new(TextureCategory.ShipAndSign,
+            new TexturePatchSpec("MicrowavePlatePatch.png", 92f / 2048f, 1628f / 2048f, 326f / 2048f, 328f / 2048f)),
+        ["MiscBathroomTex"] = new(TextureCategory.ItemProp,
             new TexturePatchSpec("BathroomSoapPatch.png", 166f / 2048f, 518f / 2048f, 78f / 2048f, 76f / 2048f),
             new TexturePatchSpec("BathroomToothpaste1Patch.png", 762f / 2048f, 494f / 2048f, 108f / 2048f, 102f / 2048f),
             new TexturePatchSpec("BathroomToothpaste2Patch.png", 1498f / 2048f, 832f / 2048f, 118f / 2048f, 104f / 2048f),
             new TexturePatchSpec("BathroomDisinfectant1Patch.png", 584f / 2048f, 494f / 2048f, 55f / 2048f, 37f / 2048f),
             new TexturePatchSpec("BathroomDisinfectant2Patch.png", 1039f / 2048f, 367f / 2048f, 67f / 2048f, 38f / 2048f),
             new TexturePatchSpec("BathroomDisinfectant3Patch.png", 1329f / 2048f, 1078f / 2048f, 76f / 2048f, 48f / 2048f),
-            new TexturePatchSpec("BathroomDisinfectant4Patch.png", 1537f / 2048f, 1607f / 2048f, 83f / 2048f, 49f / 2048f)
-        }
+            new TexturePatchSpec("BathroomDisinfectant4Patch.png", 1537f / 2048f, 1607f / 2048f, 83f / 2048f, 49f / 2048f))
     };
 
     private static readonly HashSet<string> CrispUncompressedTextures = new(StringComparer.OrdinalIgnoreCase)
@@ -181,60 +194,60 @@ internal static class TextureEngine
         "ModelNumberLocalized.png"
     };
 
-    private static readonly Dictionary<string, string> TextureMap = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, TextureAssetEntry> TextureMap = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["StopSignTex"] = "StopSign.png",
-        ["StopSignMat"] = "StopSign.png",
-        ["YieldSignTex"] = "YieldSign.png",
-        ["YieldSignMat"] = "YieldSign.png",
-        ["YellowMineDoorTex"] = "YellowMineDoor.png",
-        ["powerBoxTextures"] = "PowerBox.png",
-        ["Manual1"] = "ClipboardManualPage1.png",
-        ["Manual2"] = "ClipboardManualPage2.png",
-        ["manual2v2"] = "ClipboardManualPage2.png",
-        ["Manual3"] = "ClipboardManualPage3.png",
-        ["manual3v2"] = "ClipboardManualPage3.png",
-        ["Manual4"] = "ClipboardManualPage4.png",
-        ["manual4v2"] = "ClipboardManualPage4.png",
-        ["cruiserManual1"] = "CruiserManualPage1.png",
-        ["cruiserManual2"] = "CruiserManualPage2.png",
-        ["cruiserManual3"] = "CruiserManualPage3.png",
-        ["cruiserManual4"] = "CruiserManualPage4.png",
-        ["octoberCalendar"] = "OctoberCalendarLocalized.png",
-        ["CalendarMat"] = "OctoberCalendarLocalized.png",
-        ["StickyNoteMaterial"] = "StickyNoteLocalized.png",
-        ["StickyNoteTex"] = "StickyNoteLocalized.png",
-        ["StickyNote"] = "StickyNoteLocalized.png",
-        ["posters"] = "ShipPostersLocalized.png",
-        ["ShipPosters"] = "ShipPostersLocalized.png",
-        ["ShipPostersTex"] = "ShipPostersLocalized.png",
-        ["TipsPoster2"] = "ShipTipsPosterLocalized.png",
-        ["TipsPoster"] = "ShipTipsPosterLocalized.png",
-        ["ShipTipsPoster"] = "ShipTipsPosterLocalized.png",
-        ["WelcomeMatTex"] = "WelcomeMatTexLocalized.png",
-        ["WelcomeMat"] = "WelcomeMatTexLocalized.png",
-        ["ToiletPaperTex"] = "ToiletPaperTexLocalized.png",
-        ["CashRegisterTex"] = "CashRegisterTexLocalized.png",
-        ["FlashbangBottleTexture"] = "FlashbangBottleTextureLocalized.png",
-        ["AirhornTex"] = "AirhornTexLocalized.png",
-        ["TetraChemicalTex"] = "TetraChemicalTexLocalized.png",
-        ["SprayCanTex"] = "SprayCanTexLocalized.png",
-        ["SodaCanTex1"] = "SodaCanTex1Localized.png",
-        ["ToothpasteTex"] = "ToothpasteTexLocalized.png",
-        ["WeedKillerBottleTex"] = "WeedKillerBottleTexLocalized.png",
-        ["WhoopieCushionTex"] = "WhoopieCushionTexLocalized.png",
-        ["ChemicalBottle1"] = "ChemicalBottle1Localized.png",
-        ["PlayerLevelStickers"] = "PlayerLevelStickersLocalized.png",
-        ["PlayerLevelStickers 1"] = "PlayerVipEmployeeStickerLocalized.png",
-        ["warningStickers"] = "WarningStickersLocalized.png",
-        ["WarningStickers"] = "WarningStickersLocalized.png",
-        ["containerStickers"] = "ContainerStickersLocalized.png",
-        ["BinStickers"] = "ContainerStickersLocalized.png",
-        ["modelnumber"] = "ModelNumberLocalized.png",
-        ["birthdaysprites"] = "BirthdaySpritesLocalized.png",
-        ["BirthdayTextures"] = "BirthdaySpritesLocalized.png",
-        ["Battery"] = "BatteryLocalized.png",
-        ["StorageBox1"] = "StorageBox1Localized.png"
+        ["StopSignTex"] = new(TextureCategory.ItemProp, "StopSign.png"),
+        ["StopSignMat"] = new(TextureCategory.ItemProp, "StopSign.png"),
+        ["YieldSignTex"] = new(TextureCategory.ItemProp, "YieldSign.png"),
+        ["YieldSignMat"] = new(TextureCategory.ItemProp, "YieldSign.png"),
+        ["YellowMineDoorTex"] = new(TextureCategory.ShipAndSign, "YellowMineDoor.png"),
+        ["powerBoxTextures"] = new(TextureCategory.ShipAndSign, "PowerBox.png"),
+        ["Manual1"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage1.png"),
+        ["Manual2"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage2.png"),
+        ["manual2v2"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage2.png"),
+        ["Manual3"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage3.png"),
+        ["manual3v2"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage3.png"),
+        ["Manual4"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage4.png"),
+        ["manual4v2"] = new(TextureCategory.ShipAndSign, "ClipboardManualPage4.png"),
+        ["cruiserManual1"] = new(TextureCategory.Cruiser, "CruiserManualPage1.png"),
+        ["cruiserManual2"] = new(TextureCategory.Cruiser, "CruiserManualPage2.png"),
+        ["cruiserManual3"] = new(TextureCategory.Cruiser, "CruiserManualPage3.png"),
+        ["cruiserManual4"] = new(TextureCategory.Cruiser, "CruiserManualPage4.png"),
+        ["octoberCalendar"] = new(TextureCategory.HudAndCutscene, "OctoberCalendarLocalized.png"),
+        ["CalendarMat"] = new(TextureCategory.HudAndCutscene, "OctoberCalendarLocalized.png"),
+        ["StickyNoteMaterial"] = new(TextureCategory.ShipAndSign, "StickyNoteLocalized.png"),
+        ["StickyNoteTex"] = new(TextureCategory.ShipAndSign, "StickyNoteLocalized.png"),
+        ["StickyNote"] = new(TextureCategory.ShipAndSign, "StickyNoteLocalized.png"),
+        ["posters"] = new(TextureCategory.ShipAndSign, "ShipPostersLocalized.png"),
+        ["ShipPosters"] = new(TextureCategory.ShipAndSign, "ShipPostersLocalized.png"),
+        ["ShipPostersTex"] = new(TextureCategory.ShipAndSign, "ShipPostersLocalized.png"),
+        ["TipsPoster2"] = new(TextureCategory.ShipAndSign, "ShipTipsPosterLocalized.png"),
+        ["TipsPoster"] = new(TextureCategory.ShipAndSign, "ShipTipsPosterLocalized.png"),
+        ["ShipTipsPoster"] = new(TextureCategory.ShipAndSign, "ShipTipsPosterLocalized.png"),
+        ["WelcomeMatTex"] = new(TextureCategory.ShipAndSign, "WelcomeMatTexLocalized.png"),
+        ["WelcomeMat"] = new(TextureCategory.ShipAndSign, "WelcomeMatTexLocalized.png"),
+        ["ToiletPaperTex"] = new(TextureCategory.ItemProp, "ToiletPaperTexLocalized.png"),
+        ["CashRegisterTex"] = new(TextureCategory.ItemProp, "CashRegisterTexLocalized.png"),
+        ["FlashbangBottleTexture"] = new(TextureCategory.ItemProp, "FlashbangBottleTextureLocalized.png"),
+        ["AirhornTex"] = new(TextureCategory.ItemProp, "AirhornTexLocalized.png"),
+        ["TetraChemicalTex"] = new(TextureCategory.ItemProp, "TetraChemicalTexLocalized.png"),
+        ["SprayCanTex"] = new(TextureCategory.ItemProp, "SprayCanTexLocalized.png"),
+        ["SodaCanTex1"] = new(TextureCategory.ItemProp, "SodaCanTex1Localized.png"),
+        ["ToothpasteTex"] = new(TextureCategory.ItemProp, "ToothpasteTexLocalized.png"),
+        ["WeedKillerBottleTex"] = new(TextureCategory.ItemProp, "WeedKillerBottleTexLocalized.png"),
+        ["WhoopieCushionTex"] = new(TextureCategory.ItemProp, "WhoopieCushionTexLocalized.png"),
+        ["ChemicalBottle1"] = new(TextureCategory.ItemProp, "ChemicalBottle1Localized.png"),
+        ["PlayerLevelStickers"] = new(TextureCategory.HudAndCutscene, "PlayerLevelStickersLocalized.png"),
+        ["PlayerLevelStickers 1"] = new(TextureCategory.HudAndCutscene, "PlayerVipEmployeeStickerLocalized.png"),
+        ["warningStickers"] = new(TextureCategory.ShipAndSign, "WarningStickersLocalized.png"),
+        ["WarningStickers"] = new(TextureCategory.ShipAndSign, "WarningStickersLocalized.png"),
+        ["containerStickers"] = new(TextureCategory.ShipAndSign, "ContainerStickersLocalized.png"),
+        ["BinStickers"] = new(TextureCategory.ShipAndSign, "ContainerStickersLocalized.png"),
+        ["modelnumber"] = new(TextureCategory.ShipAndSign, "ModelNumberLocalized.png"),
+        ["birthdaysprites"] = new(TextureCategory.ItemProp, "BirthdaySpritesLocalized.png"),
+        ["BirthdayTextures"] = new(TextureCategory.ItemProp, "BirthdaySpritesLocalized.png"),
+        ["Battery"] = new(TextureCategory.ItemProp, "BatteryLocalized.png"),
+        ["StorageBox1"] = new(TextureCategory.ItemProp, "StorageBox1Localized.png")
     };
 
     private static MethodInfo? _hdValidateMaterial;
@@ -271,7 +284,7 @@ internal static class TextureEngine
 
     public static void Initialize(string pluginRoot)
     {
-        if (!LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (!LethalChineseConfig.IsAnyTextureEnabled)
             return;
 
         _texturesDir = Path.Combine(pluginRoot, "assets", "textures");
@@ -343,7 +356,7 @@ internal static class TextureEngine
         _initialized &&
         !string.IsNullOrEmpty(_texturesDir) &&
         !Plugin.IsShuttingDown &&
-        LethalChineseConfig.EnableWeatheredTextures.Value;
+        LethalChineseConfig.IsAnyTextureEnabled;
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
@@ -524,7 +537,7 @@ internal static class TextureEngine
                 var r = HierarchyRenderersScratch[i];
                 if (r == null) continue;
                 ApplyToRenderer(r, cacheUnchanged: false);
-                if (checkFireExitDoors)
+                if (checkFireExitDoors && LethalChineseConfig.IsShipAndSignTexturesEnabled)
                     FireExitSignService.TryApplyToDoorRenderer(r);
             }
         }
@@ -548,7 +561,7 @@ internal static class TextureEngine
 
     public static void EnqueueFireExitDoor(EntranceTeleport? door)
     {
-        if (!CanRun() || door == null || door.entranceId == 0)
+        if (!CanRun() || !LethalChineseConfig.IsShipAndSignTexturesEnabled || door == null || door.entranceId == 0)
             return;
 
         if (QueuedFireExitDoorIds.Add(door.GetInstanceID()))
@@ -560,7 +573,7 @@ internal static class TextureEngine
 
     public static void ApplyToFireExitDoor(EntranceTeleport? door)
     {
-        if (!CanRun() || door == null)
+        if (!CanRun() || !LethalChineseConfig.IsShipAndSignTexturesEnabled || door == null)
             return;
 
         if (FireExitSignService.TryApplyToEntrance(door))
@@ -656,7 +669,7 @@ internal static class TextureEngine
     private static void OnScanRenderer(Renderer renderer)
     {
         _scanReplacedCount += ApplyToRenderer(renderer, cacheUnchanged: true, enforceDecodeQuota: true);
-        if (FireExitSignService.TryApplyToDoorRenderer(renderer))
+        if (LethalChineseConfig.IsShipAndSignTexturesEnabled && FireExitSignService.TryApplyToDoorRenderer(renderer))
             _scanFireExitCount++;
     }
 
@@ -682,7 +695,7 @@ internal static class TextureEngine
 
     private static void OnScanActiveDoor(EntranceTeleport door)
     {
-        if (FireExitSignService.TryApplyToEntrance(door))
+        if (LethalChineseConfig.IsShipAndSignTexturesEnabled && FireExitSignService.TryApplyToEntrance(door))
             _scanFireExitCount++;
     }
 
@@ -849,17 +862,21 @@ internal static class TextureEngine
             if (baseTex != null)
             {
                 string clean = CleanAssetName(baseTex.name);
-                if (PatchedTextureMap.TryGetValue(clean, out var patches))
+                if (PatchedTextureMap.TryGetValue(clean, out var patchEntry))
                 {
+                    if (!IsCategoryEnabled(patchEntry.Category))
+                        return false;
                     assetKey = clean;
-                    patchSpecs = patches;
+                    patchSpecs = patchEntry.Patches;
                     targetProperty = "_BaseColorMap";
                     originalTex = baseTex;
                     return true;
                 }
-                if (TextureMap.TryGetValue(clean, out var hit))
+                if (TextureMap.TryGetValue(clean, out var hitEntry))
                 {
-                    assetKey = hit;
+                    if (!IsCategoryEnabled(hitEntry.Category))
+                        return false;
+                    assetKey = hitEntry.FileName;
                     targetProperty = "_BaseColorMap";
                     originalTex = baseTex;
                     return true;
@@ -874,17 +891,21 @@ internal static class TextureEngine
             if (mainTex != null)
             {
                 string clean = CleanAssetName(mainTex.name);
-                if (PatchedTextureMap.TryGetValue(clean, out var patches))
+                if (PatchedTextureMap.TryGetValue(clean, out var patchEntry))
                 {
+                    if (!IsCategoryEnabled(patchEntry.Category))
+                        return false;
                     assetKey = clean;
-                    patchSpecs = patches;
+                    patchSpecs = patchEntry.Patches;
                     targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
                     originalTex = mainTex;
                     return true;
                 }
-                if (TextureMap.TryGetValue(clean, out var hit))
+                if (TextureMap.TryGetValue(clean, out var hitEntry))
                 {
-                    assetKey = hit;
+                    if (!IsCategoryEnabled(hitEntry.Category))
+                        return false;
+                    assetKey = hitEntry.FileName;
                     targetProperty = mat.HasProperty("_BaseColorMap") ? "_BaseColorMap" : "_MainTex";
                     originalTex = mainTex;
                     return true;
@@ -897,9 +918,11 @@ internal static class TextureEngine
         if (mat.HasProperty("_EmissiveColorMap"))
         {
             var emTex = mat.GetTexture("_EmissiveColorMap");
-            if (emTex != null && TextureMap.TryGetValue(CleanAssetName(emTex.name), out var hit))
+            if (emTex != null && TextureMap.TryGetValue(CleanAssetName(emTex.name), out var hitEntry))
             {
-                assetKey = hit;
+                if (!IsCategoryEnabled(hitEntry.Category))
+                    return false;
+                assetKey = hitEntry.FileName;
                 originalTex ??= emTex;
                 return true;
             }
@@ -908,7 +931,9 @@ internal static class TextureEngine
         // Priority 3: Material name fallback (e.g. Manual1..Manual4, StickyNoteMaterial, CalendarMat).
         if (!string.IsNullOrEmpty(mat.name) && TextureMap.TryGetValue(CleanAssetName(mat.name), out var matHit))
         {
-            assetKey = matHit;
+            if (!IsCategoryEnabled(matHit.Category))
+                return false;
+            assetKey = matHit.FileName;
             return true;
         }
 

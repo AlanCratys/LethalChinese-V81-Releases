@@ -9,6 +9,8 @@ static Dictionary<string, string> ReadLocaleDict(string filePath)
     using var doc = JsonDocument.Parse(File.ReadAllText(filePath));
     foreach (var prop in doc.RootElement.EnumerateObject())
     {
+        if (prop.Name is "_meta" or "_comment" or "_note")
+            continue;
         if (prop.Value.ValueKind == JsonValueKind.String)
             result[prop.Name] = prop.Value.GetString()!;
         else if (prop.Value.ValueKind == JsonValueKind.Object)
@@ -65,7 +67,9 @@ foreach (bool tw in new[] { false, true, false })
     LethalChineseConfig.IsTraditional = tw;
     LethalChineseConfig.Change();
     Expect("> Online", tw ? "> 線上" : "> 在线");
-    string commands = tw ? "輸入 help 查指令 | moons 查航線 | store 看商店" : "输入 help 查指令 | moons 查航线 | store 看商店";
+    string commands = tw
+        ? "輸入 help(幫助/bz) 查指令 | moons(星球/xq) 查航線 | store(商店/sd) 看商店"
+        : "输入 help(帮助/bz) 查指令 | moons(星球/xq) 查航线 | store(商店/sd) 看商店";
     Expect("Type help for a list of commands.", commands);
     Expect("Type \"Help\" for a list of commands.", commands);
     Expect("Disconnected due to host shutting down.", tw ? "房主已關閉房間，連線已斷開。" : "房主已关闭房间，连接已断开。");
@@ -103,7 +107,11 @@ foreach (bool tw in new[] { false, true, false })
         || EmoteLabels.Translate("Favorites [10]") != "收藏 [10]"
         || EmoteLabels.Translate("Mine") != "我的")
         throw new Exception("Wheel label, favorite, counter or key changed");
-    var labels = ReadLocaleDict(Path.Combine(root, "assets", "locales", "zh-CN", "mod-ui.json"));
+    var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var kv in ReadLocaleDict(Path.Combine(root, "assets", "locales", "zh-CN", "base-ui.json")))
+        labels[kv.Key] = kv.Value;
+    foreach (var kv in ReadLocaleDict(Path.Combine(root, "assets", "locales", "zh-CN", "mods", "toomanyemotes.json")))
+        labels[kv.Key] = kv.Value;
     Dictionary<string, string>? twOverrides = null;
     if (tw)
     {
@@ -139,7 +147,7 @@ foreach (bool tw in new[] { false, true, false })
     Expect("Your team's mission: Bug Mafia", tw ? "小隊獵殺目標：蟲幫" : "小队猎杀目标：虫帮");
     // Huntdown 1.6.5 uses the same mission name in the terminal and both chat announcements.
     const string missionPrefix = "Your team's mission: ";
-    var missions = ReadLocaleDict(Path.Combine(path, "mod-ui.json")).Keys
+    var missions = ReadLocaleDict(Path.Combine(path, "mods", "huntdown.json")).Keys
         .Where(k => k.StartsWith(missionPrefix, StringComparison.Ordinal)).ToArray();
     if (missions.Length < 38) throw new Exception("Missing Huntdown missions");
     foreach (var key in missions)
@@ -267,7 +275,7 @@ foreach (bool tw in new[] { false, true, false })
     Expect("CCW: Hold [LeftShift]", tw ? "逆時針旋轉: 按住 [左Shift]" : "逆时针旋转: 按住 [左Shift]");
     Expect("Modified 2 item(s) that requires a restart.",
         tw ? "已修改 2 項需要重新啟動遊戲才能生效的設定。" : "已修改 2 项需要重启游戏才能生效的配置。");
-    Expect("Masked Mimic Player Cosmetics", tw ? "假人模仿玩家妝容" : "假人模仿玩家妆容");
+    Expect("Masked Mimic Player Cosmetics", tw ? "面具人模仿玩家妝容" : "面具人模仿玩家妆容");
     Expect("LIMITED TIME ONLY!", tw ? "限時搶購！" : "限时抢购！");
     Expect("AVAILABLE NOW!", tw ? "現已開售！" : "现已开售！");
     Expect("CURES CANCER!", "包治百病！");
@@ -695,8 +703,8 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         if (Directory.Exists(tmpCustom)) Directory.Delete(tmpCustom, true);
     }
 
-    // 7. LITE_V81 compatibility regression suite (WeatherRegistry/WeatherTweaks/LethalElementsTheta,
-    //    LethalConfig generated templates, and LITE_V81 high-visibility mod UI strings)
+    // 7. Extended modpack compatibility regression suite (WeatherRegistry/WeatherTweaks/LethalElementsTheta,
+    //    LethalConfig generated templates, and popular extended mod UI strings)
     {
         // 7a. Modded, combined, progressing, uncertain & rich-text-colored weather expressions
         string wColored = DynamicTranslator.TranslateWeatherExpression("<color=#FF0000>Eclipsed</color> + <color=#0088FF>Flooded</color>");
@@ -715,7 +723,7 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         if (!wPlanet.Contains("天气：<color=#00FF00>暴风雪</color> > <color=#FFFFFF>晴朗</color>"))
             throw new Exception("PlanetInfo colored modded weather failed: " + wPlanet);
 
-        // 7b. LethalConfig dynamic templates for LITE_V81 large generated configs
+        // 7b. LethalConfig dynamic templates for large generated mod configs
         string tpl1 = LethalConfigTextFormatter.FormatConfigInfo("<b>Modded Weather: Solar Flare</b>\n\nSemicolon-separated list of weather-to-weather weights - if previous day was Eclipsed + Flooded, next day should have weights:\n\nDefault: None");
         if (!tpl1.Contains("<b>模组天气：太阳耀斑</b>") || !tpl1.Contains("若前一天为「日食 + 洪水」"))
             throw new Exception("WeatherRegistry template failed:\n" + tpl1);
@@ -736,7 +744,7 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         if (!tpl5.Contains("新存档开始时默认解锁"))
             throw new Exception("UnlockOnStart template failed:\n" + tpl5);
 
-        // 7c. High-visibility LITE_V81 mod UI & Emergency Dice 1.14.2 config strings
+        // 7c. High-visibility extended mod UI & Emergency Dice 1.14.2 config strings
         Expect("Mod Settings", "模组设置");
         Expect("Voted for ship to leave early.", "已投票提前起飞。");
         Expect("Tell autopilot ship to leave early : Voting... <size=120%>50%</size>", "投票提前起飞：投票中…… <size=120%>50%</size>");
@@ -749,7 +757,7 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         Expect("if true the furniture piece will not be movable", "开启后，该家具将被锁定无法移动。");
     }
 
-    // 8. EnableModpackCompat=false (PURE baseline) vs partial LITE_V81 vs full modpack streaming-skip suite
+    // 8. EnableModpackCompat=false (base optimization mods) vs partial extended modpack vs full streaming-skip suite
     {
         // 8a. Pure vanilla (no LethalConfig, EnableModpackCompat=false)
         LethalChineseConfig.EnableModpackCompat.Value = false;
@@ -757,9 +765,10 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         LocalizationEngine.Reload();
         int vanillaOnlyExact = LocalizationEngine.ExactCount;
         int vanillaOnlyRegex = LocalizationEngine.RegexCount;
-        if (vanillaOnlyExact > 4200)
-            throw new Exception($"Pure vanilla exact count too high (redundant scopes leaked?): {vanillaOnlyExact}");
+        if (vanillaOnlyExact < 3500 || vanillaOnlyExact > 4200)
+            throw new Exception($"Pure vanilla exact count out of expected range [3500..4200] (base-ui dropped or modpack leaked?): {vanillaOnlyExact}");
         Expect("> Online", "> 在线");
+        Expect("Culling type", "剔除方式");
         Expect("Empty Bag: [E]", "清空腰包 : [E]");
         Expect("CHARACTERS LEFT: <color=yellow>25</color>", "剩余字符：<color=yellow>25</color>");
         if (EmoteLabels.Translate("SHY\n[5]") != "害羞\n[5]")
@@ -816,7 +825,7 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         Expect("Your team's mission: Bug Mafia", "Your team's mission: Bug Mafia");
         LethalChineseConfig.IsTraditional = false;
 
-        // 8d. LITE_V81 profile simulation (EnableModpackCompat=true, partial mod set: no LGU/BCM/Huntdown/Assignments)
+        // 8d. Partial extended modpack simulation (EnableModpackCompat=true, partial mod set: no LGU/BCM/Huntdown/Assignments)
         LethalChineseConfig.EnableModpackCompat.Value = true;
         ModLocaleRegistry.ConfigureFromLoadedPlugins(
             new[] { "ainavt.lc.lethalconfig", "FlipMods.TooManyEmotes", "zealsprince.Locker", "Kittenji.Football", "EmergencyDiceUpdated", "mrov.WeatherRegistry" },
@@ -825,16 +834,16 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         int liteExact = LocalizationEngine.ExactCount;
         int liteRegex = LocalizationEngine.RegexCount;
         if (liteExact <= pureProfileExact + 1500 || liteRegex <= vanillaOnlyRegex + 15)
-            throw new Exception($"Expected LITE_V81 scopes to activate cleanly (exact {pureProfileExact}->{liteExact}, regex {vanillaOnlyRegex}->{liteRegex})");
+            throw new Exception($"Expected extended modpack scopes to activate cleanly (exact {pureProfileExact}->{liteExact}, regex {vanillaOnlyRegex}->{liteRegex})");
         Expect("NOW ENTERING...", "正在进入……");
         Expect("[Reviving! 2.5/5s]", "[正在复活！2.5/5s]");
         Expect("FOOTBALL WANTS TO PLAY", "足球想和你玩游戏");
         Expect("Adds a weather to the day", "为当天额外叠加一种天气。");
         Expect("if true the furniture piece will not be movable", "开启后，该家具将被锁定无法移动。");
         if (EmoteLabels.Translate("<color=#FF2222>Gangnam style</color> *") != "<color=#FF2222>江南风格</color> *")
-            throw new Exception("TooManyEmotes failed to activate in LITE_V81 simulation");
+            throw new Exception("TooManyEmotes failed to activate in extended modpack simulation");
         if (DynamicTranslator.TranslateWeatherExpression("Solar Flare") != "太阳耀斑")
-            throw new Exception("Modded weather failed to activate in LITE_V81 simulation");
+            throw new Exception("Modded weather failed to activate in extended modpack simulation");
         // Uninstalled mod scopes MUST stay skipped even when EnableModpackCompat=true!
         Expect("LGU/Beekeeper", "LGU/Beekeeper");
         Expect("BOMBARDMENT IN 15 SECONDS", "BOMBARDMENT IN 15 SECONDS");
@@ -877,5 +886,823 @@ if (Plugin.Log.Loads != 3) throw new Exception("Unexpected locale reload count")
         ModLocaleRegistry.EnableAllPacks();
         LocalizationEngine.Reload();
     }
+
+    // 9. 0.2.2 Modular Custom & Plugin Addon Pack Suite (grouped JSON, _meta requires/priority/enabled,
+    //    subfolders, addon discovery, enhanced CFG, Line:Col syntax diagnostics, & non-destructive scaffold)
+    {
+        string tmpBase = Path.Combine(Path.GetTempPath(), "lc_modular_022_" + Guid.NewGuid().ToString("N"));
+        string tmpPlugins = Path.Combine(tmpBase, "plugins");
+        string tmpOwn = Path.Combine(tmpPlugins, "ALAN_TEAM-LethalChinese", "LethalChinese");
+        string tmpAddonLoc = Path.Combine(tmpPlugins, "Community-CoolPack", "LethalChinese", "locales");
+        string tmpCustom022 = Path.Combine(tmpBase, "custom");
+        try
+        {
+            Directory.CreateDirectory(tmpOwn);
+            Directory.CreateDirectory(Path.Combine(tmpAddonLoc, "zh-TW"));
+            CustomLocaleLoader.EnsureCustomFolderScaffold(tmpCustom022, tmpOwn);
+
+            // Verify scaffold files & folders created and non-destructive
+            if (!Directory.Exists(Path.Combine(tmpCustom022, "zh-TW")) ||
+                !Directory.Exists(Path.Combine(tmpCustom022, "_drafts")) ||
+                !File.Exists(Path.Combine(tmpCustom022, "_快速上手说明.txt")) ||
+                !File.Exists(Path.Combine(tmpCustom022, "_示例_模块化完整版.json.example")))
+                throw new Exception("EnsureCustomFolderScaffold missed starter files");
+
+            File.WriteAllText(Path.Combine(tmpCustom022, "_快速上手说明.txt"), "USER_EDITED_MARKER");
+            CustomLocaleLoader.EnsureCustomFolderScaffold(tmpCustom022, tmpOwn);
+            if (File.ReadAllText(Path.Combine(tmpCustom022, "_快速上手说明.txt")) != "USER_EDITED_MARKER")
+                throw new Exception("EnsureCustomFolderScaffold overwrote existing file");
+
+            // Addon pack (default priority 0): requires com.demo.coolmod
+            File.WriteAllText(Path.Combine(tmpAddonLoc, "coolmod.json"),
+                """
+                {
+                  "_meta": {
+                    "name": "CoolMod Addon",
+                    "requiresAny": ["com.demo.coolmod", "CoolModAsm"]
+                  },
+                  "entries": {
+                    "Cool Gadget": "酷炫装置",
+                    "Shared Priority Key": "来自扩展包",
+                    "UI Group": {
+                      "Grouped Setting": "分组设置项"
+                    },
+                    "Unfilled Draft Key": ""
+                  },
+                  "actions": {
+                    "Zap Target": "电击目标"
+                  },
+                  "regex": {
+                    "^Pulse:\\s*(\\d+)%$": "脉冲：$1%"
+                  },
+                  "multilineRegex": {
+                    "^Beacon:\\n(.+)$": "信标：\n$1"
+                  }
+                }
+                """);
+            File.WriteAllText(Path.Combine(tmpAddonLoc, "zh-TW", "coolmod.json"),
+                "{\"Cool Gadget\":\"酷炫裝置（繁）\"}");
+
+            // User custom subfolder (default priority 100 -> overrides addon) + disabled + missing-mod + CFG + ignored _drafts
+            Directory.CreateDirectory(Path.Combine(tmpCustom022, "MyMod"));
+            File.WriteAllText(Path.Combine(tmpCustom022, "MyMod", "override.json"),
+                """
+                {
+                  "_comment": "human comment ignored cleanly",
+                  "Shared Priority Key": "来自玩家自定义",
+                  "Custom Subfolder Group": {
+                    "Subfolder Entry": "子目录分组生效"
+                  }
+                }
+                """);
+            File.WriteAllText(Path.Combine(tmpCustom022, "disabled-pack.json"),
+                "{\"_meta\":{\"enabled\":false},\"Disabled Key\":\"不应生效\"}");
+            File.WriteAllText(Path.Combine(tmpCustom022, "absent-mod.json"),
+                "{\"_meta\":{\"requires\":[\"com.missing.notinstalled\"]},\"Absent Mod Key\":\"不应加载\"}");
+            File.WriteAllText(Path.Combine(tmpCustom022, "ignored.json.disabled"),
+                "{\"Ignored Disabled File\":\"不应加载\"}");
+            File.WriteAllText(Path.Combine(tmpCustom022, "_drafts", "draft.json"),
+                "{\"Draft Ignored Key\":\"不应加载\"}");
+            File.WriteAllText(Path.Combine(tmpCustom022, "custom-rules.cfg"),
+                "# @name: Custom CFG Rules\n# @requires: com.demo.coolmod\nCfg Exact Key=配置固定词\nr:^Shield:\\s*(\\d+)$=护盾：$1\n# @section: actions\nCharge Shield=充能护盾\n");
+
+            var discoveredAddons = CustomLocaleLoader.DiscoverPluginAddonDirs(tmpPlugins, tmpOwn);
+            if (discoveredAddons.Count != 1 || !discoveredAddons[0].EndsWith("locales", StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"DiscoverPluginAddonDirs unexpected count={discoveredAddons.Count}");
+
+            ModLocaleRegistry.ConfigureFromLoadedPlugins(
+                new[] { "ainavt.lc.lethalconfig", "com.demo.coolmod" },
+                new[] { "LethalConfig", "CoolModAsm" });
+            LocalizationEngine.SetPluginAddonDirs(discoveredAddons);
+            LocalizationEngine.SetCustomLocalesDir(tmpCustom022);
+            LethalChineseConfig.IsTraditional = false;
+            LocalizationEngine.Reload(writeDiagnosticReport: true);
+
+            Expect("Cool Gadget", "酷炫装置");
+            Expect("Shared Priority Key", "来自玩家自定义"); // user priority 100 > addon 0
+            Expect("Grouped Setting", "分组设置项"); // fixed 0.2.1 silent-drop bug!
+            Expect("Subfolder Entry", "子目录分组生效");
+            Expect("Unfilled Draft Key", "Unfilled Draft Key"); // empty string skipped safely
+            Expect("Zap Target : [E]", "电击目标 : [E]");
+            Expect("Pulse: 88%", "脉冲：88%");
+            Expect("Beacon:\nOnline", "信标：\nOnline");
+            Expect("Cfg Exact Key", "配置固定词");
+            Expect("Shield: 50", "护盾：50");
+            Expect("Charge Shield : [RMB]", "充能护盾 : [右键]");
+            // Skipped / ignored packs MUST NOT leak
+            Expect("Disabled Key", "Disabled Key");
+            Expect("Absent Mod Key", "Absent Mod Key");
+            Expect("Ignored Disabled File", "Ignored Disabled File");
+            Expect("Draft Ignored Key", "Draft Ignored Key");
+
+            var sum = LocalizationEngine.LastCustomSummary;
+            if (sum.LoadedFiles != 3 || sum.SkippedFiles != 2 || sum.ErrorFiles != 0 || sum.EmptyEntries != 1)
+                throw new Exception($"Unexpected summary: loaded={sum.LoadedFiles} skipped={sum.SkippedFiles} err={sum.ErrorFiles} empty={sum.EmptyEntries}");
+
+            // Traditional Chinese override inside addon zh-TW/
+            LethalChineseConfig.IsTraditional = true;
+            LocalizationEngine.Reload();
+            Expect("Cool Gadget", "酷炫裝置（繁）");
+            Expect("Subfolder Entry", "子目錄分組生效");
+            LethalChineseConfig.IsTraditional = false;
+
+            // Malformed JSON must report exact Line:Col in diagnostic report without crashing or blocking valid packs
+            File.WriteAllText(Path.Combine(tmpCustom022, "broken.json"), "{\n  \"A\": \"甲\"\n  \"B\": \"乙\"\n}\n");
+            Plugin.Log.ThrowOnWarning = false;
+            try
+            {
+                LocalizationEngine.Reload(writeDiagnosticReport: true);
+            }
+            finally
+            {
+                Plugin.Log.ThrowOnWarning = true;
+            }
+            var errSum = LocalizationEngine.LastCustomSummary;
+            if (errSum.ErrorFiles != 1 || errSum.LoadedFiles != 3)
+                throw new Exception($"Malformed JSON isolation failed: err={errSum.ErrorFiles} loaded={errSum.LoadedFiles}");
+            string diagPath = Path.Combine(tmpCustom022, CustomLocaleLoader.DiagnosticReportFileName);
+            string diagText = File.ReadAllText(diagPath);
+            if (!diagText.Contains("broken.json:第 3 行") || !diagText.Contains("语法错误 1 个"))
+                throw new Exception("Diagnostic report missing exact line number:\n" + diagText);
+            Expect("Subfolder Entry", "子目录分组生效"); // valid pack still works!
+        }
+        finally
+        {
+            LocalizationEngine.SetPluginAddonDirs(null);
+            LocalizationEngine.SetCustomLocalesDir(null);
+            LethalChineseConfig.IsTraditional = false;
+            ModLocaleRegistry.EnableAllPacks();
+            LocalizationEngine.Reload();
+            if (Directory.Exists(tmpBase)) Directory.Delete(tmpBase, true);
+        }
+    }
+
+    // 10. Chinese & Pinyin-initials terminal command translation + English collision protection
+    {
+        // 10a. Pinyin helper checks (Simplified & Traditional)
+        static void ExpectInitials(string text, string expected)
+        {
+            string actual = ChinesePinyinHelper.GetInitials(text);
+            if (actual != expected)
+                throw new Exception($"Pinyin initials mismatch for '{text}': expected '{expected}', got '{actual}'");
+        }
+        ExpectInitials("强光手电", "qgsd");
+        ExpectInitials("強光手電", "qgsd");
+        ExpectInitials("公司巡航车", "gsxhc");
+        ExpectInitials("公司巡航車", "gsxhc");
+        ExpectInitials("嗜血蜘蛛", "sxzz");
+        ExpectInitials("震爆弹", "zbd");
+        ExpectInitials("監控", "jk");
+
+        var ctx = new TerminalCommandContext
+        {
+            ExistingKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "store", "moons", "help", "bestiary", "storage", "sigurd", "scan",
+                "buy", "route", "info", "confirm", "deny", "switch", "ping", "flash",
+                "transmit", "view", "monitor", "eject", "lgu", "czxmod"
+            },
+            DynamicItems = new[]
+            {
+                new DynamicTerminalEntry("plasma rifle", "等离子步枪", ChinesePinyinHelper.GetInitials("等离子步枪"))
+            },
+            DynamicMoons = new[]
+            {
+                new DynamicTerminalEntry("solace", "静谧", ChinesePinyinHelper.GetInitials("静谧"), "99")
+            },
+            DynamicCreatures = new[]
+            {
+                new DynamicTerminalEntry("nightmare stalker", "梦魇潜行者", ChinesePinyinHelper.GetInitials("梦魇潜行者"))
+            }
+        };
+
+        static void ExpectCmd(string input, string expected, TerminalCommandContext? c, bool zh = true, bool py = true)
+        {
+            if (!TerminalChineseCommands.TryTranslate(input, c, zh, py, out string got) || got != expected)
+                throw new Exception($"TerminalCmd '{input}' (zh={zh},py={py}): expected '{expected}', got '{got}'");
+        }
+        static void ExpectPassThrough(string input, TerminalCommandContext? c, bool zh = true, bool py = true)
+        {
+            if (TerminalChineseCommands.TryTranslate(input, c, zh, py, out string got))
+                throw new Exception($"TerminalCmd '{input}' (zh={zh},py={py}) MUST NOT rewrite, but got '{got}'");
+        }
+
+        // 10b. Core Chinese & Pinyin menu commands
+        ExpectCmd("商店", "store", ctx);
+        ExpectCmd("星球", "moons", ctx);
+        ExpectCmd("帮助", "help", ctx);
+        ExpectCmd("生物图鉴", "bestiary", ctx);
+        ExpectCmd("仓库", "storage", ctx);
+        ExpectCmd("日志", "sigurd", ctx);
+        ExpectCmd("扫描", "scan", ctx);
+        ExpectCmd("查看监控", "view monitor", ctx);
+        ExpectCmd("弹射", "eject", ctx);
+        ExpectCmd("确认", "confirm", ctx);
+        ExpectCmd("取消", "deny", ctx);
+
+        ExpectCmd("sd", "store", ctx);
+        ExpectCmd("xq", "moons", ctx);
+        ExpectCmd("bz", "help", ctx);
+        ExpectCmd("tj", "bestiary", ctx);
+        ExpectCmd("ck", "storage", ctx);
+        ExpectCmd("sm", "scan", ctx);
+        ExpectCmd("jk", "view monitor", ctx);
+        ExpectCmd("ts", "eject", ctx);
+        ExpectCmd("qr", "confirm", ctx);
+        ExpectCmd("qx", "deny", ctx);
+
+        // 10c. Radar & transmit preserve raw arguments verbatim
+        ExpectCmd("切换 Alan", "switch Alan", ctx);
+        ExpectCmd("qh Bob", "switch Bob", ctx);
+        ExpectCmd("定位 Booster1", "ping Booster1", ctx);
+        ExpectCmd("闪光 Booster1", "flash Booster1", ctx);
+        ExpectCmd("传输 快回船", "transmit 快回船", ctx);
+        ExpectCmd("cs 123", "transmit 123", ctx);
+
+        // 10d. Buying items, vehicles & unlockables with optional quantities
+        ExpectCmd("买 铲子", "buy shovel", ctx);
+        ExpectCmd("买铲子 2", "buy shovel 2", ctx);
+        ExpectCmd("买强光手电4", "buy pro-flashlight 4", ctx);
+        ExpectCmd("购买 对讲机 3", "buy walkie-talkie 3", ctx);
+        ExpectCmd("铲子 2", "buy shovel 2", ctx);
+        ExpectCmd("铲子", "buy shovel", ctx);
+        ExpectCmd("巡航车", "buy cruiser", ctx);
+        ExpectCmd("传送器", "buy teleporter", ctx);
+        ExpectCmd("逆向传送器", "buy inverse teleporter", ctx);
+        ExpectCmd("信号发射器", "buy signal translator", ctx);
+        ExpectCmd("信号翻译器", "buy signal translator", ctx);
+        ExpectCmd("闪光弹", "buy stun grenade", ctx);
+        ExpectCmd("cz 2", "buy shovel 2", ctx);
+        ExpectCmd("qgsd 3", "buy pro-flashlight 3", ctx);
+        ExpectCmd("djj", "buy walkie-talkie", ctx);
+        ExpectCmd("xhc", "buy cruiser", ctx);
+        ExpectCmd("csq", "buy teleporter", ctx);
+        ExpectCmd("gm cz 5", "buy shovel 5", ctx);
+
+        // 10e. Moon routing (Chinese, Pinyin, numeric prefixes)
+        ExpectCmd("泰坦", "route titan", ctx);
+        ExpectCmd("去 泰坦", "route titan", ctx);
+        ExpectCmd("前往 巧匠", "route artifice", ctx);
+        ExpectCmd("公司", "route company", ctx);
+        ExpectCmd("tt", "route titan", ctx);
+        ExpectCmd("qj", "route artifice", ctx);
+        ExpectCmd("gs", "route company", ctx);
+        ExpectCmd("去 68", "route artifice", ctx);
+        ExpectCmd("qw 8", "route titan", ctx);
+        ExpectCmd("qw sy", "route experimentation", ctx);
+
+        // 10f. Info / bestiary & Traditional Chinese input
+        ExpectCmd("详情 小黑", "info bracken", ctx);
+        ExpectCmd("查看 半身鱼", "info thumper", ctx);
+        ExpectCmd("xx bsy", "info thumper", ctx);
+        ExpectCmd("xx tht", "info coil-head", ctx);
+        ExpectCmd("xx dht", "info coil-head", ctx);
+        ExpectCmd("详情 铲子", "info shovel", ctx);
+        ExpectCmd("買 強光手電 2", "buy pro-flashlight 2", ctx);
+        ExpectCmd("確認", "confirm", ctx);
+        ExpectCmd("公司巡航車", "buy cruiser", ctx);
+
+        // 10g. Dynamic modded items, moons & creatures
+        ExpectCmd("买 等离子步枪 2", "buy plasma rifle 2", ctx);
+        ExpectCmd("dlzbq 3", "buy plasma rifle 3", ctx);
+        ExpectCmd("去 99", "route solace", ctx);
+        ExpectCmd("静谧", "route solace", ctx);
+        ExpectCmd("jm", "route solace", ctx);
+        ExpectCmd("详情 梦魇潜行者", "info nightmare stalker", ctx);
+        ExpectCmd("xx myqxz", "info nightmare stalker", ctx);
+
+        // 10h. Strict English & runtime keyword collision protection
+        foreach (string native in new[]
+        {
+            "c", "d", "y", "n", "st", "mo", "sh", "co", "de",
+            "store", "moons", "buy shovel 2", "route titan", "confirm", "deny", "lgu", "czx"
+        })
+        {
+            ExpectPassThrough(native, ctx);
+        }
+
+        // Runtime mod registering "ts" keyword must block Pinyin "ts" -> "eject"
+        var modConflictCtx = new TerminalCommandContext
+        {
+            ExistingKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ts" }
+        };
+        ExpectPassThrough("ts", modConflictCtx);
+
+        // 10i. Confirmation overrideOptions context
+        var confirmCtx = new TerminalCommandContext { IsOverrideOptions = true, ExistingKeywords = ctx.ExistingKeywords };
+        ExpectCmd("确认", "confirm", confirmCtx);
+        ExpectCmd("qr", "confirm", confirmCtx);
+        ExpectCmd("取消", "deny", confirmCtx);
+        ExpectCmd("qx", "deny", confirmCtx);
+        ExpectPassThrough("商店", confirmCtx);
+        ExpectPassThrough("sd", confirmCtx);
+
+        // 10j. Independent Chinese vs Pinyin toggle isolation
+        ExpectPassThrough("商店", ctx, zh: false, py: false);
+        ExpectPassThrough("sd", ctx, zh: false, py: false);
+        ExpectCmd("商店", "store", ctx, zh: true, py: false);
+        ExpectCmd("铲子 2", "buy shovel 2", ctx, zh: true, py: false);
+        ExpectPassThrough("sd", ctx, zh: true, py: false);
+        ExpectPassThrough("cz 2", ctx, zh: true, py: false);
+        ExpectCmd("sd", "store", ctx, zh: false, py: true);
+        ExpectCmd("cz 2", "buy shovel 2", ctx, zh: false, py: true);
+        ExpectPassThrough("商店", ctx, zh: false, py: true);
+        ExpectPassThrough("铲子 2", ctx, zh: false, py: true);
+    }
+
+    // 11. Wesley's Moons v7 & LLL clean-room on-demand pack (zero-leak isolation, 53 moons, dossiers, weathers, actions, CN/TW, terminal CN/Pinyin)
+    {
+        try
+        {
+            // 11a. Zero-leak isolation when Wesley plugins are NOT installed
+            ModLocaleRegistry.ConfigureFromLoadedPlugins(
+                new[] { "ainavt.lc.lethalconfig" },
+                new[] { "LethalConfig" });
+            LethalChineseConfig.EnableModpackCompat.Value = false;
+            LethalChineseConfig.IsTraditional = false;
+            LocalizationEngine.Reload();
+
+            if (ModLocaleRegistry.IsWesleyActive)
+                throw new Exception("PackWesley MUST be inactive when Wesley plugins are absent and EnableModpackCompat=false");
+            if (LocalizationEngine.FormatMoonName("240 Alcatras") != "240 Alcatras")
+                throw new Exception("Wesley moon name leaked while PackWesley inactive");
+            Expect("Atlantica videotape", "Atlantica videotape");
+            Expect("Autopsy Report", "Autopsy Report");
+            Expect("End of shift", "End of shift");
+
+            // Even with EnableModpackCompat=true, absent Wesley plugins MUST still keep PackWesley inactive
+            LethalChineseConfig.EnableModpackCompat.Value = true;
+            LocalizationEngine.Reload();
+            if (ModLocaleRegistry.IsWesleyActive)
+                throw new Exception("PackWesley MUST stay inactive when Wesley plugins are not installed");
+            if (LocalizationEngine.FormatMoonName("98 Galetry") != "98 Galetry")
+                throw new Exception("Wesley moon leaked without Wesley plugin installed");
+
+            // 11b. Active Wesley suite auto-loads by exact GUID even when EnableModpackCompat=false!
+            ModLocaleRegistry.ConfigureFromLoadedPlugins(
+                new[] { "ainavt.lc.lethalconfig", "JacobG5.WesleyMoons", "MagicWesley.WesleysInteriorTools" },
+                new[] { "LethalConfig", "WesleyMoons", "WesleysInteriorTools" });
+            LethalChineseConfig.EnableModpackCompat.Value = false;
+            LethalChineseConfig.IsTraditional = false;
+            LocalizationEngine.Reload();
+
+            if (!ModLocaleRegistry.IsWesleyActive)
+                throw new Exception("PackWesley MUST auto-activate by exact GUID when JacobG5.WesleyMoons is installed (even with EnableModpackCompat=false)");
+            // Generic modpack-common MUST still stay unloaded when EnableModpackCompat=false
+            Expect("NOW ENTERING...", "NOW ENTERING...");
+            // Vanilla actions MUST NOT be regressed by wesley.json
+            Expect("Use door : [E]", "开关门 : [E]");
+            Expect("Ring bell : [E]", "按铃 : [E]");
+            Expect("Use horn : [E]", "鸣笛 : [E]");
+
+            // Special / negative / hyphenated / alphanumeric moon name formatting & idempotency
+            var moonChecks = new (string Raw, string EnglishFirst, string ChineseOnly)[]
+            {
+                ("240 Alcatras", "240 Alcatras (阿尔卡特拉斯)", "240 阿尔卡特拉斯"),
+                ("98 Galetry", "98 Galetry (伽莱特里)", "98 伽莱特里"),
+                ("-42 Hyx", "-42 Hyx (海克斯)", "-42 海克斯"),
+                ("141-2 Centrus", "141-2 Centrus (森特鲁斯)", "141-2 森特鲁斯"),
+                ("67-2 Vindict", "67-2 Vindict (温迪克特)", "67-2 温迪克特"),
+                ("25 Fission-C", "25 Fission-C (裂变C)", "25 裂变C"),
+                ("57 Asteroid-13", "57 Asteroid-13 (13号小行星)", "57 13号小行星"),
+                ("135 Duckstroid-14", "135 Duckstroid-14 (鸭子小行星14)", "135 鸭子小行星14"),
+                ("Researcher_6_x1753B", "Researcher_6_x1753B (研究员6号)", "研究员6号"),
+                ("End", "End (终焉)", "终焉"),
+                ("* End", "* End (终焉)", "* 终焉"),
+                ("* 240 Alcatras (Minefield)", "* 240 Alcatras (阿尔卡特拉斯) (雷区)", "* 240 阿尔卡特拉斯 (雷区)"),
+                ("* 240 Alcatras (Locked)", "* 240 Alcatras (阿尔卡特拉斯) (已上锁)", "* 240 阿尔卡特拉斯 (已上锁)"),
+                ("* 98 Galetry (Forsaken)", "* 98 Galetry (伽莱特里) (遗弃之地)", "* 98 伽莱特里 (遗弃之地)")
+            };
+
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.Both;
+            foreach (var (raw, ef, _) in moonChecks)
+            {
+                string got = LocalizationEngine.FormatMoonName(raw);
+                if (got != ef)
+                    throw new Exception($"Wesley moon EnglishFirst mismatch for '{raw}': expected '{ef}', got '{got}'");
+                string twice = LocalizationEngine.FormatMoonName(got);
+                if (twice != ef)
+                    throw new Exception($"Wesley moon FormatMoonName not idempotent for '{raw}': '{twice}'");
+            }
+
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.ChineseOnly;
+            foreach (var (raw, _, co) in moonChecks)
+            {
+                string got = LocalizationEngine.FormatMoonName(raw);
+                if (got != co)
+                    throw new Exception($"Wesley moon ChineseOnly mismatch for '{raw}': expected '{co}', got '{got}'");
+            }
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.Both;
+
+            // Ambiguous English noun moon names MUST NEVER hijack normal prose
+            foreach (string prose in new[] { "End of shift", "Release button", "Core module", "Faith in the company", "Crowd control" })
+            {
+                string got = LocalizationEngine.FormatMoonName(prose);
+                if (got != prose)
+                    throw new Exception($"Prose collision guard failed for '{prose}': got '{got}'");
+            }
+
+            // 11c. Planet dossiers, Wesley special risk levels & Researcher_6_x1753B labels
+            string alcatrasInfo = DynamicTranslator.TranslatePlanetInfo(
+                "240 Alcatras\nPOPULATION: Deceased.\nCONDITIONS: Cold, mountainous terrain, very snowy.\nFAUNA: A desperate ecosystem, remaining fauna display aggressive behaviour.");
+            if (!alcatrasInfo.Contains("240 Alcatras (阿尔卡特拉斯)") || !alcatrasInfo.Contains("已全部死亡。") || !alcatrasInfo.Contains("寒冷的山地地形"))
+                throw new Exception("Alcatras dossier mismatch:\n" + alcatrasInfo);
+
+            string hyveInfo = DynamicTranslator.TranslatePlanetInfo(
+                "58 Hyve\nRISK LEVEL: B.. for Bees\nCONDITIONS: Rocky terrain highly populated by bee hives.");
+            if (!hyveInfo.Contains("58 Hyve (蜂巢星)") || !hyveInfo.Contains("B……全是蜜蜂") || !hyveInfo.Contains("遍布蜂巢"))
+                throw new Exception("Hyve dossier mismatch:\n" + hyveInfo);
+
+            string duckInfo = DynamicTranslator.TranslatePlanetInfo("135 Duckstroid-14\nRISK LEVEL: QUACK");
+            if (!duckInfo.Contains("135 Duckstroid-14 (鸭子小行星14)") || !duckInfo.Contains("嘎嘎"))
+                throw new Exception("Duckstroid dossier mismatch:\n" + duckInfo);
+
+            string hyxInfo = DynamicTranslator.TranslatePlanetInfo("-42 Hyx\nRISK LEVEL: I see you");
+            if (!hyxInfo.Contains("-42 Hyx (海克斯)") || !hyxInfo.Contains("我看见你了"))
+                throw new Exception("Hyx dossier mismatch:\n" + hyxInfo);
+
+            string researcherInfo = DynamicTranslator.TranslatePlanetInfo(
+                "Researcher_6_x1753B\nCREW: Deceased.\nCONDITION: Intact, aged, few components destroyed.");
+            if (!researcherInfo.Contains("Researcher_6_x1753B (研究员6号)") || !researcherInfo.Contains("船员：已全部死亡。") || !researcherInfo.Contains("状况：主体尚存"))
+                throw new Exception("Researcher_6_x1753B dossier mismatch:\n" + researcherInfo);
+
+            // 11d. LLL & Wesley dynamic route / locked / simulate / discovery + wesley.cfg + actions + store/help polish
+            Expect("Route to 240 Alcatras is currently locked.", "前往 240 Alcatras (阿尔卡特拉斯) 的航线目前处于锁定状态。");
+            Expect("Simulating arrival to 98 Galetry", "正在模拟抵达 98 Galetry (伽莱特里)");
+            Expect("The cost to route to 240 Alcatras is $500. It is currently Minefield on this moon.",
+                "设定航线前往 240 Alcatras (阿尔卡特拉斯) 的费用为 $500。该星球当前天气为：雷区。");
+            Expect("The cost to route to 98 Galetry is $0. It is currently Mild weather on this moon.",
+                "设定航线前往 98 Galetry (伽莱特里) 的费用为 $0。该星球当前天气为：温和。");
+            Expect("* The Company building //  Buying at 30%.", "* 公司大楼 // 当前收购价 30%。");
+            Expect("* Walkie-talkie  //  Price: $10", "* Walkie-talkie (对讲机)  //  价格：$10");
+            Expect("* Shovel  //  Price: $30   (20% OFF!)", "* Shovel (铲子)  //  价格：$30   (立减 20%！)");
+            Expect("To see the list of other commands.", "查看其他可用终端指令列表。");
+            Expect("To see the list of SellMyScrap v73+ commands.", "查看 SellMyScrap v73+ 可用指令列表。");
+            Expect("Routing autopilot to -42 Hyx. Your new balance is $120.",
+                "正在将自动驾驶目的地设为 -42 Hyx (海克斯)。您当前的余额为 $120。");
+            Expect("Discovered: 240 Alcatras", "发现新航线：240 Alcatras (阿尔卡特拉斯)");
+            Expect("Failsafe moon unlocked : 98 Galetry", "已恢复解锁星球：98 Galetry (伽莱特里)");
+            Expect("Filter blockage: 65%", "过滤器堵塞度：65%");
+            Expect("Insert machine parts [2/4] : [E]", "放入机械零件 [2/4] : [E]");
+            Expect("Floor 3 : [E]", "前往 3 楼 : [E]");
+            Expect("Inspect: [Z]", "检视 : [Z]");
+            Expect("Squeeze : [RMB]", "挤压 : [右键]");
+            Expect("Insert tape : [E]", "插入录像带 : [E]");
+
+            // 11e. Wesley items, interiors, weathers, enemies, configs in CN & TW
+            Expect("Atlantica videotape", "亚特兰蒂卡录像带");
+            Expect("Failsafe floppy disk", "故障保护软盘");
+            Expect("Webley", "Webley 玩偶");
+            Expect("Rataratus", "鼠形能源核心");
+            Expect("ContaminatedCentipede", "污染抱脸虫");
+            Expect("Toy Store", "玩具店");
+            Expect("Toy vault key", "玩具金库钥匙");
+            Expect("Forsaken", "遗弃之地");
+            Expect("Hallowed", "万圣异象");
+            Expect("Minefield", "雷区");
+            Expect("LockMoons", "锁定剧情星球");
+            Expect("Banana launcher mode", "香蕉发射器模式");
+            Expect("Carnophobia Mode", "低血腥模式");
+
+            LethalChineseConfig.IsTraditional = true;
+            LocalizationEngine.Reload();
+            Expect("Route to 240 Alcatras is currently locked.", "前往 240 Alcatras (阿爾卡特拉斯) 的航線目前處於鎖定狀態。");
+            Expect("Atlantica videotape", "亞特蘭蒂卡錄像帶");
+            Expect("Failsafe floppy disk", "故障保護軟盤");
+            Expect("Toy vault key", "玩具金庫鑰匙");
+            Expect("LockMoons", "鎖定劇情星球");
+            LethalChineseConfig.IsTraditional = false;
+            LocalizationEngine.Reload();
+
+            // 11f. Terminal Chinese & Pinyin routing for Wesley moons (including negative & hyphenated numbers)
+            var wesleyMoons = new List<DynamicTerminalEntry>();
+            foreach (var (num, eng) in new[]
+            {
+                ("240", "Alcatras"),
+                ("98", "Galetry"),
+                ("-42", "Hyx"),
+                ("67-2", "Vindict"),
+                ("141-2", "Centrus"),
+                ("25", "Fission-C"),
+                ("13", "Asteroid-13"),
+                ("24", "Infernis")
+            })
+            {
+                if (!LocalizationEngine.TryLookupMoonChineseName(eng, out string cn))
+                    throw new Exception($"TryLookupMoonChineseName missing Wesley moon '{eng}'");
+                wesleyMoons.Add(new DynamicTerminalEntry(eng.ToLowerInvariant(), cn, ChinesePinyinHelper.GetInitials(cn), num));
+            }
+            var wesleyTermCtx = new TerminalCommandContext { DynamicMoons = wesleyMoons };
+            static void ExpectWesleyCmd(string input, string expected, TerminalCommandContext c)
+            {
+                if (!TerminalChineseCommands.TryTranslate(input, c, true, true, out string got) || got != expected)
+                    throw new Exception($"Wesley TerminalCmd '{input}': expected '{expected}', got '{got}'");
+            }
+            ExpectWesleyCmd("去 240", "route alcatras", wesleyTermCtx);
+            ExpectWesleyCmd("阿尔卡特拉斯", "route alcatras", wesleyTermCtx);
+            ExpectWesleyCmd("aektls", "route alcatras", wesleyTermCtx);
+            ExpectWesleyCmd("去 98", "route galetry", wesleyTermCtx);
+            ExpectWesleyCmd("伽莱特里", "route galetry", wesleyTermCtx);
+            ExpectWesleyCmd("gltl", "route galetry", wesleyTermCtx);
+            ExpectWesleyCmd("去 -42", "route hyx", wesleyTermCtx);
+            ExpectWesleyCmd("海克斯", "route hyx", wesleyTermCtx);
+            ExpectWesleyCmd("hks", "route hyx", wesleyTermCtx);
+            ExpectWesleyCmd("去 67-2", "route vindict", wesleyTermCtx);
+            ExpectWesleyCmd("温迪克特", "route vindict", wesleyTermCtx);
+            ExpectWesleyCmd("去 141-2", "route centrus", wesleyTermCtx);
+            ExpectWesleyCmd("去 25", "route fission-c", wesleyTermCtx);
+            // Traditional Chinese Wesley moon inputs
+            ExpectWesleyCmd("伽萊特里", "route galetry", wesleyTermCtx);
+            ExpectWesleyCmd("13號小行星", "route asteroid-13", wesleyTermCtx);
+            ExpectWesleyCmd("溫迪克特", "route vindict", wesleyTermCtx);
+            ExpectWesleyCmd("煉獄", "route infernis", wesleyTermCtx);
+            ExpectWesleyCmd("去 44-Galetry", "route galetry", wesleyTermCtx);
+        }
+        finally
+        {
+            LethalChineseConfig.IsTraditional = false;
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.Both;
+            ModLocaleRegistry.EnableAllPacks();
+            LocalizationEngine.Reload();
+        }
+    }
+
+    // 12. 0.2.2 Audit Regression & Data Invariant Gate (TW purity/idempotency, custom moons, regex priority,
+    //     bad regex ErrorFiles counting, # @requires-any:, depth-2 zh-TW/, LethalConfig observer & paragraph fallback,
+    //     and expanded CN/TW/Pinyin terminal ergonomics)
+    {
+        // 12a. Traditional Chinese conversion accuracy & idempotency
+        var twChecks = new (string Simp, string ExpectedTw)[]
+        {
+            ("深渊裂谷", "深淵裂谷"),
+            ("烟斗", "菸斗"),
+            ("理发师", "理髮師"),
+            ("盐碱平原", "鹽鹼平原"),
+            ("皇后批准", "皇后批准"),
+            ("这里干燥", "這裡乾燥"),
+            ("制作人员", "製作人員"),
+            ("剩余天数", "剩餘天數"),
+            ("放到柜台上", "放到櫃檯上"),
+            ("复制房间 ID", "複製房間 ID"),
+            ("余额不足", "餘額不足"),
+            ("处于", "處於"),
+            ("1 小时后", "1 小時後"),
+            ("贴图汉化总开关", "貼圖漢化總開關"),
+            ("千难万险与艰苦厨房门槛", "千難萬險與艱苦廚房門檻"),
+            ("简体中文", "簡體中文"),
+            ("繁体中文", "繁體中文"),
+            ("脉冲冲动与蝠鲼瘆人", "脈衝衝動與蝠鱝瘮人"),
+            ("这家伙真恶心", "這傢伙真噁心")
+        };
+        foreach (var (s, expectedTw) in twChecks)
+        {
+            string got = ChineseVariantConverter.ToTraditional(s);
+            if (got != expectedTw)
+                throw new Exception($"ToTraditional mismatch for '{s}': expected '{expectedTw}', got '{got}'");
+            string twice = ChineseVariantConverter.ToTraditional(got);
+            if (twice != got)
+                throw new Exception($"ToTraditional not idempotent for '{got}': '{twice}'");
+        }
+        // Main menu CREDITS must NEVER be hijacked by "信用点", Simplified option must stay "簡體中文" in TW,
+        // and HIGH FEVER multiline key must hit exact lookup directly.
+        LethalChineseConfig.IsTraditional = false;
+        ModLocaleRegistry.EnableAllPacks();
+        LocalizationEngine.Reload();
+        Expect("CREDITS", "制作人员");
+        Expect("Simplified", "简体中文");
+        Expect("Traditional", "繁體中文");
+        Expect("HIGH FEVER DETECTED!!!\nFOREIGN BODIES DETECTED!!!\nIRREGULAR BRAINWAVE DETECTED!!!",
+            "检测到高烧！！！\n检测到体内异物！！！\n检测到脑波异常！！！");
+        LethalChineseConfig.IsTraditional = true;
+        LocalizationEngine.Reload();
+        Expect("CREDITS", "製作人員");
+        Expect("Simplified", "簡體中文");
+        Expect("Traditional", "繁體中文");
+        LethalChineseConfig.IsTraditional = false;
+
+        // mods/*.cfg must load cleanly under SetActivePacksForTesting without requiring LoadedGuids
+        ModLocaleRegistry.SetActivePacksForTesting(ModLocaleRegistry.PackTooManyEmotes);
+        LocalizationEngine.Reload();
+        Expect("Page [2 / 5]", "第 [2 / 5] 页");
+
+        // 12b. LethalConfig observer MUST NOT fire on already-translated multi-line blocks, AND must support \n\n paragraph fallback
+        LethalChineseConfig.EnableModpackCompat.Value = false;
+        ModLocaleRegistry.ConfigureFromLoadedPlugins(
+            new[] { "ainavt.lc.lethalconfig" },
+            new[] { "LethalConfig" });
+        LocalizationEngine.Reload();
+        var observedMissing = new List<string>();
+        string lcTranslatedBlock = LethalConfigTextFormatter.FormatConfigInfo(
+            "<b>Culling type</b>\n\nThe culling type to use.\nOptions:\n\"PortalOcclusionCulling\": Hides all the rooms that aren't visible to the camera (Recommended)\n\"DepthCulling\": Hides rooms that aren't adjacent to the player's current room\n\nDefault: PortalOcclusionCulling",
+            miss => observedMissing.Add(miss));
+        if (observedMissing.Count != 0)
+            throw new Exception($"LethalConfig observer falsely reported {observedMissing.Count} line(s) for already-translated block: {string.Join(" | ", observedMissing)}");
+        if (!lcTranslatedBlock.Contains("剔除方式") || !lcTranslatedBlock.Contains("视野剔除模式"))
+            throw new Exception("LethalConfig whole-block check failed: " + lcTranslatedBlock);
+
+        observedMissing.Clear();
+        string lcParagraphMix = LethalConfigTextFormatter.FormatConfigInfo(
+            "<b>CustomOption</b>\n\nThe current maximum number of simultaneously audible sounds in the game. Game default: 40\n\nBrand new untranslated second paragraph xyz.\n\nDefault: 40",
+            miss => observedMissing.Add(miss));
+        if (!lcParagraphMix.Contains("游戏中同时可听见的最大音效数量") || !lcParagraphMix.Contains("Brand new untranslated second paragraph xyz."))
+            throw new Exception("LethalConfig paragraph fallback failed: " + lcParagraphMix);
+        if (!observedMissing.Any(m => m.Contains("Brand new untranslated second paragraph")))
+            throw new Exception("LethalConfig observer missed untranslated second paragraph");
+
+        // 12c. Custom loader contract: bad regex -> ErrorFiles > 0, # @requires-any:, Key= empty value, depth-2 zh-TW/,
+        //      custom moons, custom regex priority over DynamicTranslator, ReloadVersion monotonic increment
+        string tmpAudit = Path.Combine(Path.GetTempPath(), "lc_audit12_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(tmpAudit, "packA", "subMod", "zh-TW"));
+            // Bad regex file (JSON valid, 1 invalid regex)
+            File.WriteAllText(Path.Combine(tmpAudit, "bad_rx.json"),
+                """
+                {
+                  "_meta": { "name": "Bad Regex Pack" },
+                  "entries": { "AuditGoodKey": "审计正常词条" },
+                  "regex": { "^Broken([0-9+$": "坏正则 $1" }
+                }
+                """);
+            // Disabled bad regex file (MUST NOT increment ErrorFiles / ErrorIssueCount)
+            File.WriteAllText(Path.Combine(tmpAudit, "disabled_bad_rx.json"),
+                """
+                {
+                  "_meta": { "name": "Disabled Bad Regex", "enabled": false },
+                  "regex": { "^DisabledBroken([0-9+$": "不应报错 $1" }
+                }
+                """);
+            // Valid .cfg with # @requires-any: + empty value Key= + custom moon + high-priority custom regex
+            File.WriteAllText(Path.Combine(tmpAudit, "custom_mod.cfg"),
+                "# @name: Audit CFG Pack\n" +
+                "# @requires-any: com.audit.present, com.audit.alt\n" +
+                "EmptyPlaceholder=\n" +
+                "r:^(\\d+) Keys Collected$=已收集 $1 把自定义钥匙\n" +
+                "r:^Charge \\((\\d+)%\\) : \\[LMB\\]$=自定义充能 ($1%) : [左键]\n" +
+                "# @section: moons\n" +
+                "Cyberia=赛博星\n");
+            // Depth-2 subfolder + zh-TW/ override with 峽谷 / 批准 (must NOT be double-converted to 峽穀 / 批準)
+            File.WriteAllText(Path.Combine(tmpAudit, "packA", "subMod", "zh-TW", "tw_only.json"),
+                """
+                {
+                  "_meta": { "name": "Depth-2 TW Override" },
+                  "entries": { "AuditTwKey": "峽谷批准測試" },
+                  "regex": { "^Canyon (\\d+)$": "峽谷 $1 號" }
+                }
+                """);
+
+            ModLocaleRegistry.ConfigureFromLoadedPlugins(
+                new[] { "ainavt.lc.lethalconfig", "com.audit.present" },
+                new[] { "LethalConfig", "AuditPresent" });
+            LocalizationEngine.SetCustomLocalesDir(tmpAudit);
+            int verBefore = LocalizationEngine.ReloadVersion;
+            bool prevThrow = Plugin.Log.ThrowOnWarning;
+            Plugin.Log.ThrowOnWarning = false;
+            try
+            {
+                LethalChineseConfig.IsTraditional = false;
+                LocalizationEngine.Reload(writeDiagnosticReport: true);
+            }
+            finally
+            {
+                Plugin.Log.ThrowOnWarning = prevThrow;
+            }
+            if (LocalizationEngine.ReloadVersion <= verBefore)
+                throw new Exception("ReloadVersion did not increment on Reload()");
+
+            var s = LocalizationEngine.LastCustomSummary;
+            if (s.ErrorFiles != 1 || s.ErrorIssueCount != 1)
+                throw new Exception($"Active bad regex MUST give ErrorFiles==1 & ErrorIssueCount==1 (disabled bad regex excluded), got ErrorFiles={s.ErrorFiles}, ErrorIssueCount={s.ErrorIssueCount}");
+            if (s.EmptyEntries < 1)
+                throw new Exception($"CFG Key= empty value MUST increment EmptyEntries (got {s.EmptyEntries})");
+            if (s.Issues.Any(i => i.Message.Contains("CFG 行格式无效")))
+                throw new Exception("CFG Key= empty value falsely emitted format-invalid warning");
+
+            // Custom regex beats built-in DynamicTranslator ("3 Keys Collected" & "Charge (50%) : [LMB]")
+            Expect("3 Keys Collected", "已收集 3 把自定义钥匙");
+            Expect("Charge (50%) : [LMB]", "自定义充能 (50%) : [左键]");
+
+            // Custom moon works in FormatMoonName (EnglishFirst + ChineseOnly)
+            if (LocalizationEngine.FormatMoonName("99 Cyberia") != "99 Cyberia (赛博星)")
+                throw new Exception("Custom moon EnglishFirst failed: " + LocalizationEngine.FormatMoonName("99 Cyberia"));
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.ChineseOnly;
+            if (LocalizationEngine.FormatMoonName("99 Cyberia") != "99 赛博星")
+                throw new Exception("Custom moon ChineseOnly failed: " + LocalizationEngine.FormatMoonName("99 Cyberia"));
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.Both;
+
+            // Depth-2 zh-TW/ loads AND runtime regex does NOT double-convert 峽谷 -> 峽穀
+            Plugin.Log.ThrowOnWarning = false;
+            try
+            {
+                LethalChineseConfig.IsTraditional = true;
+                LocalizationEngine.Reload();
+            }
+            finally
+            {
+                Plugin.Log.ThrowOnWarning = prevThrow;
+            }
+            Expect("AuditTwKey", "峽谷批准測試");
+            Expect("Canyon 7", "峽谷 7 號");
+
+            // # @requires-any: skips when target mod absent
+            ModLocaleRegistry.ConfigureFromLoadedPlugins(
+                new[] { "ainavt.lc.lethalconfig" },
+                new[] { "LethalConfig" });
+            Plugin.Log.ThrowOnWarning = false;
+            try
+            {
+                LethalChineseConfig.IsTraditional = false;
+                LocalizationEngine.Reload();
+            }
+            finally
+            {
+                Plugin.Log.ThrowOnWarning = prevThrow;
+            }
+            if (LocalizationEngine.FormatMoonName("99 Cyberia") != "99 Cyberia")
+                throw new Exception("# @requires-any: failed to skip when target mod absent");
+        }
+        finally
+        {
+            LocalizationEngine.SetCustomLocalesDir(null);
+            LethalChineseConfig.IsTraditional = false;
+            LethalChineseConfig.MoonStyle.Value = MoonNameStyle.Both;
+            ModLocaleRegistry.EnableAllPacks();
+            LocalizationEngine.Reload();
+            if (Directory.Exists(tmpAudit)) Directory.Delete(tmpAudit, true);
+        }
+
+        // 12d. Expanded Terminal CN/TW/Pinyin Ergonomics & Collision Protection
+        var ergoCtx = new TerminalCommandContext
+        {
+            ExistingKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "store", "moons", "help", "buy", "route", "info", "confirm", "deny", "switch", "ping", "flash", "transmit"
+            },
+            DynamicItems = new List<DynamicTerminalEntry>
+            {
+                new("signal flare", "信号弹", "xhd"),
+                new("locator", "定位仪", "dwy"),
+                new("potion2", "药水2", "ys2")
+            },
+            DynamicMoons = new List<DynamicTerminalEntry>
+            {
+                new("galetry", "伽莱特里", "gltl", "98"),
+                new("cyberia", "赛博星", "sbx", "99")
+            },
+            DynamicCreatures = new List<DynamicTerminalEntry>
+            {
+                new("bracken", "小黑", "xh")
+            }
+        };
+        void ExpectErgo(string input, string expected, bool zh = true, bool py = true)
+        {
+            if (!TerminalChineseCommands.TryTranslate(input, ergoCtx, zh, py, out var got) || got != expected)
+                throw new Exception($"Terminal ergo '{input}' (zh={zh},py={py}) => '{got}', expected '{expected}'");
+        }
+        // Traditional commands
+        ExpectErgo("公司大樓", "route company");
+        ExpectErgo("傳輸 快回船", "transmit 快回船");
+        ExpectErgo("貨車", "buy cruiser");
+        ExpectErgo("買 2把鏟子", "buy shovel 2");
+        // Prefix quantities & Chinese numerals
+        ExpectErgo("买 2个铲子", "buy shovel 2");
+        ExpectErgo("2把铲子", "buy shovel 2");
+        ExpectErgo("买两把铲子", "buy shovel 2");
+        ExpectErgo("铲子 两个", "buy shovel 2");
+        ExpectErgo("买三个强光手电", "buy pro-flashlight 3");
+        // Mixed CN+EN & numbered moons
+        ExpectErgo("去 Titan", "route titan");
+        ExpectErgo("前往 Artifice", "route artifice");
+        ExpectErgo("去 44-Galetry", "route galetry");
+        ExpectErgo("去 41 实验", "route experimentation");
+        ExpectErgo("41 实验", "route experimentation");
+        ExpectErgo("买 Shovel 2", "buy shovel 2");
+        ExpectErgo("查看 Bracken", "info bracken");
+        // Postfix INFO
+        ExpectErgo("小黑 info", "info bracken");
+        ExpectErgo("小黑 详情", "info bracken");
+        ExpectErgo("铲子 info", "info shovel");
+        // English verb + Chinese target when Pinyin initials OFF
+        ExpectErgo("route 泰坦", "route titan", zh: true, py: false);
+        ExpectErgo("buy 铲子 2", "buy shovel 2", zh: true, py: false);
+        ExpectErgo("info 小黑", "info bracken", zh: true, py: false);
+        // Natural phrasing
+        ExpectErgo("卖货", "route company");
+        ExpectErgo("飞 泰坦", "route titan");
+        ExpectErgo("订购 铲子 2", "buy shovel 2");
+        ExpectErgo("月亮", "moons");
+        ExpectErgo("看商店", "store");
+        ExpectErgo("不要", "deny");
+        // Collision safety: modded items starting with 信号/定位 MUST NOT be hijacked by ArgPassZh; bare 雷达 MUST NOT buy radar-booster;
+        // punctuation in ArgPass commands MUST NOT shift tail; digit-suffixed modded items MUST match exact before SplitQuantity.
+        ExpectErgo("信号弹", "buy signal flare");
+        ExpectErgo("定位仪", "buy locator");
+        ExpectErgo("药水2", "buy potion2");
+        ExpectErgo("切换：Alan", "switch Alan");
+        ExpectErgo("！！切换 Alan", "switch Alan");
+        if (TerminalChineseCommands.TryTranslate("雷达", ergoCtx, true, true, out var radarHit))
+            throw new Exception($"Bare '雷达' must NOT trigger accidental radar-booster purchase (got '{radarHit}')");
+        ExpectErgo("雷达信标", "buy radar-booster");
+    }
 }
-Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN + 0.2.0 architecture + LITE_V81 + EnableModpackCompat scoped skip suite");
+Console.WriteLine($"PASS: {verbs.Count * 5} prompts per locale, CN -> TW -> CN + 0.2.0 architecture + modpack compat + EnableModpackCompat + 0.2.2 custom/addon + terminal Chinese/Pinyin + Wesley's Moons v7 + audit invariants (12 suites)");

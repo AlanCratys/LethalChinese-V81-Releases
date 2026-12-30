@@ -1,4 +1,4 @@
-﻿# Third-Party Licenses And Attribution
+# Third-Party Licenses And Attribution
 
 This file records third-party content that is bundled or generated into LC Chinese Project releases. LC Chinese Project itself is distributed under the MIT License; see `LICENSE`.
 

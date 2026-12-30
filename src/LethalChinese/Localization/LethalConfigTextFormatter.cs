@@ -69,7 +69,7 @@ internal static class LethalConfigTextFormatter
         @"^Comma separated Vector3 rotation\nvanilla default = '(.+?)'$",
         RegexOptions.IgnoreCase, RxTimeout);
 
-    public static string FormatConfigInfo(string raw, Action<string>? onObserveDescriptionLine = null)
+    public static string FormatConfigInfo(string raw, Action<string>? onObserveUntranslated = null)
     {
         if (string.IsNullOrEmpty(raw))
             return raw;
@@ -86,20 +86,20 @@ internal static class LethalConfigTextFormatter
         {
             mainPart = normalized.Substring(0, defaultIdx);
             string rawDefault = normalized.Substring(defaultIdx + DefaultMarker.Length);
-            defaultFooter = "\n\n默认值：" + FormatDefaultValueBlock(rawDefault);
+            defaultFooter = ChineseVariantConverter.ApplyVariant("\n\n默认值：" + FormatDefaultValueBlock(rawDefault));
         }
 
         // 2. Extract trailing notice tags (auto-generated / requires restart)
         string? suffixNotice = null;
-        if (TryStripTrailingNotice(ref mainPart, AutoGenNotice, "<b>此项由配置自动生成，修改后可能需要重启游戏。</b>", out var n1))
+        if (TryStripTrailingNotice(ref mainPart, AutoGenNotice, ChineseVariantConverter.ApplyVariant("<b>此项由配置自动生成，修改后可能需要重启游戏。</b>"), out var n1))
             suffixNotice = n1;
-        else if (TryStripTrailingNotice(ref mainPart, RestartNotice, "<b>修改后需重启游戏。</b>", out var n2))
+        else if (TryStripTrailingNotice(ref mainPart, RestartNotice, ChineseVariantConverter.ApplyVariant("<b>修改后需重启游戏。</b>"), out var n2))
             suffixNotice = n2;
 
         // Also handle inline notices if any non-standard controller places them mid-text
         mainPart = mainPart
-            .Replace(AutoGenNotice, "<b>此项由配置自动生成，修改后可能需要重启游戏。</b>")
-            .Replace(RestartNotice, "<b>修改后需重启游戏。</b>");
+            .Replace(AutoGenNotice, ChineseVariantConverter.ApplyVariant("<b>此项由配置自动生成，修改后可能需要重启游戏。</b>"))
+            .Replace(RestartNotice, ChineseVariantConverter.ApplyVariant("<b>修改后需重启游戏。</b>"));
 
         // 3. Extract leading bold header "<b>{Key}</b>\n\n" so the multi-line description body can hit whole-block exact translations!
         string? headerPart = null;
@@ -109,21 +109,22 @@ internal static class LethalConfigTextFormatter
             int closeBold = mainPart.IndexOf("</b>", 3, StringComparison.Ordinal);
             if (closeBold > 3)
             {
+                string rawHeader = mainPart.Substring(3, closeBold - 3);
                 int afterBold = closeBold + 4;
                 if (afterBold == mainPart.Length)
                 {
-                    headerPart = TranslateBoldHeader(mainPart.Substring(3, closeBold - 3));
+                    headerPart = TranslateBoldHeader(rawHeader, onObserveUntranslated);
                     bodyPart = string.Empty;
                 }
                 else if (afterBold + 2 <= mainPart.Length &&
                          mainPart[afterBold] == '\n' && mainPart[afterBold + 1] == '\n')
                 {
-                    headerPart = TranslateBoldHeader(mainPart.Substring(3, closeBold - 3));
+                    headerPart = TranslateBoldHeader(rawHeader, onObserveUntranslated);
                     bodyPart = mainPart.Substring(afterBold + 2);
                 }
                 else if (afterBold + 1 <= mainPart.Length && mainPart[afterBold] == '\n')
                 {
-                    headerPart = TranslateBoldHeader(mainPart.Substring(3, closeBold - 3));
+                    headerPart = TranslateBoldHeader(rawHeader, onObserveUntranslated);
                     bodyPart = mainPart.Substring(afterBold + 1);
                 }
             }
@@ -132,20 +133,27 @@ internal static class LethalConfigTextFormatter
         string translatedBody = string.Empty;
         if (!string.IsNullOrEmpty(bodyPart))
         {
-            if (onObserveDescriptionLine != null)
-            {
-                foreach (string line in bodyPart.Split('\n'))
-                    onObserveDescriptionLine(line);
-            }
-
-            // Whole-block lookup first (handles multi-line LethalConfig descriptions cleanly),
-            // then compact generated-config templates, falling back to standard Translate() line-by-line.
+            // Whole-block lookup -> paragraph (\n\n) lookup -> compact generated-config templates -> line-by-line Translate().
+            // Observe missing keys ONLY AFTER whole-block / paragraph / template translation fails so already-translated
+            // multi-line config descriptions are never falsely reported as missing!
             if (LocalizationEngine.TryTranslateWholeBlock(bodyPart, out var whole))
+            {
                 translatedBody = whole;
+            }
             else if (TryTranslateConfigTemplate(bodyPart, out var templated))
-                translatedBody = templated;
+            {
+                translatedBody = ChineseVariantConverter.ApplyVariant(templated);
+            }
+            else if (TryTranslateParagraphs(bodyPart, out var paraTranslated, onObserveUntranslated))
+            {
+                translatedBody = paraTranslated;
+            }
             else
+            {
                 translatedBody = LocalizationEngine.Translate(bodyPart);
+                if (onObserveUntranslated != null && string.Equals(translatedBody, bodyPart, StringComparison.Ordinal))
+                    onObserveUntranslated(bodyPart);
+            }
         }
 
         var sb = new StringBuilder(raw.Length + 64);
@@ -172,10 +180,56 @@ internal static class LethalConfigTextFormatter
         if (defaultFooter != null)
             sb.Append(defaultFooter);
 
-        return ChineseVariantConverter.ApplyVariant(sb.ToString());
+        return sb.ToString();
     }
 
-    private static string TranslateBoldHeader(string innerKey)
+    private static bool TryTranslateParagraphs(string bodyPart, out string translated, Action<string>? onObserveUntranslated)
+    {
+        translated = bodyPart;
+        if (bodyPart.IndexOf("\n\n", StringComparison.Ordinal) < 0)
+            return false;
+
+        string[] paragraphs = bodyPart.Split(new[] { "\n\n" }, StringSplitOptions.None);
+        bool anyChanged = false;
+        for (int i = 0; i < paragraphs.Length; i++)
+        {
+            string p = paragraphs[i];
+            if (string.IsNullOrWhiteSpace(p) || !LocalizationEngine.ContainsAsciiLetter(p))
+                continue;
+
+            if (LocalizationEngine.TryTranslateWholeBlock(p, out var pWhole))
+            {
+                paragraphs[i] = pWhole;
+                anyChanged = true;
+            }
+            else if (TryTranslateConfigTemplate(p, out var pTpl))
+            {
+                paragraphs[i] = ChineseVariantConverter.ApplyVariant(pTpl);
+                anyChanged = true;
+            }
+            else
+            {
+                string pLine = LocalizationEngine.Translate(p);
+                if (!string.Equals(pLine, p, StringComparison.Ordinal))
+                {
+                    paragraphs[i] = pLine;
+                    anyChanged = true;
+                }
+                else
+                {
+                    onObserveUntranslated?.Invoke(p);
+                }
+            }
+        }
+
+        if (!anyChanged)
+            return false;
+
+        translated = string.Join("\n\n", paragraphs);
+        return true;
+    }
+
+    private static string TranslateBoldHeader(string innerKey, Action<string>? onObserveUntranslated = null)
     {
         string tr = LocalizationEngine.Translate(innerKey);
         if (string.Equals(tr, innerKey, StringComparison.Ordinal))
@@ -185,6 +239,8 @@ internal static class LethalConfigTextFormatter
             else if (ModLocaleRegistry.IsEmergencyDiceActive &&
                      EmergencyDiceTranslator.TryTranslateConfigLabel(innerKey, out var edCfg))
                 tr = edCfg;
+            else
+                onObserveUntranslated?.Invoke(innerKey);
         }
         return "<b>" + tr + "</b>";
     }
@@ -192,7 +248,7 @@ internal static class LethalConfigTextFormatter
     internal static bool TryTranslateWeatherSectionHeader(string raw, out string translated)
     {
         translated = raw;
-        if (!ModLocaleRegistry.IsModpackCompatEnabled || string.IsNullOrEmpty(raw))
+        if ((!ModLocaleRegistry.IsModpackCompatEnabled && !ModLocaleRegistry.IsWeatherModActive) || string.IsNullOrEmpty(raw))
             return false;
 
         var m = WeatherSectionRegex.Match(raw.Trim());
@@ -218,7 +274,7 @@ internal static class LethalConfigTextFormatter
         if (trimmed.Length < 12)
             return false;
 
-        // Matty_Fixes Vector3 default hint is part of PURE baseline
+        // Matty_Fixes Vector3 default hint is part of common base-mod support
         var mv = Vector3RotationDefaultRegex.Match(trimmed);
         if (mv.Success)
         {
@@ -226,7 +282,54 @@ internal static class LethalConfigTextFormatter
             return true;
         }
 
-        // Remaining generated-config templates belong to extended modpacks (LITE_V81, WeatherRegistry, LLL, etc.)
+        // LethalLevelLoader & WeatherRegistry templates activate automatically when detected OR when EnableModpackCompat is on
+        if (ModLocaleRegistry.IsLllOrWesleyActive || ModLocaleRegistry.IsModpackCompatEnabled)
+        {
+            var mLll = LllEnableConfigRegex.Match(trimmed);
+            if (mLll.Success)
+            {
+                string target = TranslateEntityToken(mLll.Groups[1].Value.Trim());
+                translated = $"开启此项以启用「{target}」的全部自定义配置选项。";
+                return true;
+            }
+        }
+
+        if (ModLocaleRegistry.IsWeatherModActive || ModLocaleRegistry.IsModpackCompatEnabled)
+        {
+            var mWe = WeatherEnableRegex.Match(trimmed);
+            if (mWe.Success)
+            {
+                string weather = DynamicTranslator.TranslateWeatherExpression(mWe.Groups[1].Value.Trim());
+                translated = $"启用或禁用「{weather}」天气。";
+                return true;
+            }
+
+            var mSf = SolarFlareChanceRegex.Match(trimmed);
+            if (mSf.Success)
+            {
+                string target = TranslateEntityToken(mSf.Groups[1].Value.Trim());
+                string action = mSf.Groups[2].Value.ToLowerInvariant() switch
+                {
+                    "malfunctioning" => "发生故障",
+                    "reactivating" => "重新激活",
+                    "opening/closing by themselves" => "自行开关",
+                    "exploding" => "爆炸",
+                    _ => "触发异常"
+                };
+                translated = $"太阳耀斑期间「{target}」{action}的概率（0.1 = 10%，0.5 = 50%，1.0 = 100%）。";
+                return true;
+            }
+
+            var mWt = WeatherTransitionRegex.Match(trimmed);
+            if (mWt.Success)
+            {
+                string prevWeather = DynamicTranslator.TranslateWeatherExpression(mWt.Groups[1].Value.Trim());
+                translated = $"以分号分隔的天气转移权重——若前一天为「{prevWeather}」，次日各天气权重如下：";
+                return true;
+            }
+        }
+
+        // Remaining generated-config templates belong to extended modpacks
         if (!ModLocaleRegistry.IsModpackCompatEnabled)
             return false;
 
@@ -281,46 +384,6 @@ internal static class LethalConfigTextFormatter
             string part = m.Groups[1].Value.Trim();
             string warn = m.Groups[2].Success ? "。注意：开启此项可能与其他模组冲突" : string.Empty;
             translated = $"移除飞船上的 {part}{warn}。";
-            return true;
-        }
-
-        m = WeatherEnableRegex.Match(trimmed);
-        if (m.Success)
-        {
-            string weather = DynamicTranslator.TranslateWeatherExpression(m.Groups[1].Value.Trim());
-            translated = $"启用或禁用「{weather}」天气。";
-            return true;
-        }
-
-        m = SolarFlareChanceRegex.Match(trimmed);
-        if (m.Success)
-        {
-            string target = TranslateEntityToken(m.Groups[1].Value.Trim());
-            string action = m.Groups[2].Value.ToLowerInvariant() switch
-            {
-                "malfunctioning" => "发生故障",
-                "reactivating" => "重新激活",
-                "opening/closing by themselves" => "自行开关",
-                "exploding" => "爆炸",
-                _ => "触发异常"
-            };
-            translated = $"太阳耀斑期间「{target}」{action}的概率（0.1 = 10%，0.5 = 50%，1.0 = 100%）。";
-            return true;
-        }
-
-        m = LllEnableConfigRegex.Match(trimmed);
-        if (m.Success)
-        {
-            string target = TranslateEntityToken(m.Groups[1].Value.Trim());
-            translated = $"开启此项以启用「{target}」的全部自定义配置选项。";
-            return true;
-        }
-
-        m = WeatherTransitionRegex.Match(trimmed);
-        if (m.Success)
-        {
-            string prevWeather = DynamicTranslator.TranslateWeatherExpression(m.Groups[1].Value.Trim());
-            translated = $"以分号分隔的天气转移权重——若前一天为「{prevWeather}」，次日各天气权重如下：";
             return true;
         }
 

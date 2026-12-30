@@ -145,25 +145,25 @@ internal static class TerminalFormatterCompat
         ["Things"] = "内容",
         ["Two-handed?"] = "双手?",
         ["Welcome to the Company store."] = "欢迎来到公司商店。",
-        ["Use words BUY and INFO on any item."] = "对任意物品使用 BUY 或 INFO。",
-        ["Order items in bulk by typing a number."] = "输入数字可批量订购物品。",
+        ["Use words BUY and INFO on any item."] = "对任意物品输入 BUY/买/物品名（如 铲子 2 或 cz 2）购买，或输入 INFO/详情 查看。",
+        ["Order items in bulk by typing a number."] = "输入数字或中文数量（如 铲子 2 / 两把铲子）可批量订购。",
         ["Welcome to the exomoons catalogue!"] = "欢迎查看星球目录！",
-        ["Use ROUTE to to set the autopilot route."] = "使用 ROUTE 设定自动驾驶航线。",
-        ["Use ROUTE to set the autopilot route."] = "使用 ROUTE 设定自动驾驶航线。",
-        ["Use INFO to learn about any moon."] = "使用 INFO 查看任意星球资料。",
+        ["Use ROUTE to to set the autopilot route."] = "输入 ROUTE/去 + 星球名（如 泰坦 或 tt）可设定自动驾驶航线。",
+        ["Use ROUTE to set the autopilot route."] = "输入 ROUTE/去 + 星球名（如 泰坦 或 tt）可设定自动驾驶航线。",
+        ["Use INFO to learn about any moon."] = "使用 INFO/详情 查看任意星球资料。",
         ["Welcome to the Bestiary!"] = "欢迎查阅生物图鉴！",
-        ["Use INFO after creature name to learn more."] = "在生物名称后输入 INFO 可查看详情。",
+        ["Use INFO after creature name to learn more."] = "在生物名称后输入 INFO/详情（如 小黑 详情）可查看资料。",
         ["NO DATA COLLECTED"] = "暂无收集数据",
         ["Scan creatures to unlock their data."] = "扫描生物以解锁相关资料。",
         ["Welcome to the Storage!"] = "欢迎查看仓库！",
         ["Type item's name to retrieve it."] = "输入物品名称即可取出。",
         ["To store items, use [X] while moving the object."] = "移动物品时按 [X] 可将其收纳进仓库。",
         ["No items stored."] = "仓库中暂无物品。",
-        ["Please CONFIRM or DENY the purchase:"] = "请确认 (CONFIRM) 或拒绝 (DENY) 本次购买：",
+        ["Please CONFIRM or DENY the purchase:"] = "请输入 确认(qr)/CONFIRM 或 取消(qx)/DENY 确认本次购买：",
         ["Thank you for your purchase!"] = "感谢您的购买！",
         ["Your unlockable is now available!"] = "您购买的解锁物品现已可用！",
         ["You cannot afford this purchase!"] = "您的余额不足，无法完成此次购买！",
-        ["Please CONFIRM or DENY routing the autopilot:"] = "请确认 (CONFIRM) 或拒绝 (DENY) 自动驾驶航线：",
+        ["Please CONFIRM or DENY routing the autopilot:"] = "请输入 确认(qr)/CONFIRM 或 取消(qx)/DENY 确认自动驾驶航线：",
         ["You're currently headed to:"] = "飞船正前往：",
         ["You cannot currently route to the selected moon."] = "当前无法前往所选星球。"
     };
@@ -226,7 +226,7 @@ internal static class TerminalFormatterCompat
 
     public static void EnsureInstalled(Harmony harmony)
     {
-        if (_attempted || !LethalChineseConfig.EnableModCompat.Value)
+        if (_attempted || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         _attempted = true;
@@ -961,6 +961,13 @@ internal static class TerminalFormatterCompat
         if (MoonNameAliases.TryGetValue(bare, out var alias))
         {
             formatted = chineseOnly ? alias : $"{bare} ({alias})";
+            return true;
+        }
+
+        string moonFormatted = LocalizationEngine.FormatMoonName(bare);
+        if (!string.Equals(moonFormatted, bare, StringComparison.Ordinal))
+        {
+            formatted = moonFormatted;
             return true;
         }
 

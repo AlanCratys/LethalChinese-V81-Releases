@@ -59,7 +59,17 @@ internal static class FontEngine
         EnsureSupplementalFallbacksLoaded();
 
         var requested = LethalChineseConfig.FontName?.Value ?? LethalChineseConfig.DefaultFontName;
-        var fontPath = requested == "AutoKai" ? StartupFont.Selected : Path.Combine(_pluginRoot, "assets", "fonts", requested);
+        string? fontPath;
+        if (requested == "AutoKai")
+        {
+            if (string.IsNullOrEmpty(StartupFont.Selected))
+                StartupFont.Initialize(_pluginRoot, automatic: true);
+            fontPath = StartupFont.Selected;
+        }
+        else
+        {
+            fontPath = ResolveCustomOrBundledFontPath(requested);
+        }
         if (string.Equals(requested, "LXGWWenKai-Regular.ttf", StringComparison.OrdinalIgnoreCase) &&
             (fontPath == null || !File.Exists(fontPath)))
         {
@@ -87,7 +97,7 @@ internal static class FontEngine
             return;
         }
 
-        bool supplemental = LethalChineseConfig.EnableEastAsianAndEmojiFallback.Value;
+        bool supplemental = LethalChineseConfig.IsEastAsianAndEmojiFallbackEnabled;
         if (_primaryFallback != null && ReferenceEquals(_primaryFallback,loaded) && supplemental == _activeSupplemental)
             return;
         _activeSupplemental = supplemental;
@@ -97,10 +107,38 @@ internal static class FontEngine
         RefreshActiveTexts();
         ScheduleBackgroundPrewarm();
 
-        int suppCount = LethalChineseConfig.EnableEastAsianAndEmojiFallback?.Value == true ? _supplementalFallbacks.Count : 0;
+        int suppCount = LethalChineseConfig.IsEastAsianAndEmojiFallbackEnabled ? _supplementalFallbacks.Count : 0;
         Plugin.Log.LogInfo(
             $"[Fonts] Active Chinese font: {Path.GetFileName(fontPath) ?? "SystemDefault"} " +
             $"(dynamic 60pt/2048 atlas, supplemental East Asian/Symbol/Emoji fallbacks={suppCount}).");
+    }
+
+    private static string? ResolveCustomOrBundledFontPath(string requested)
+    {
+        if (string.IsNullOrWhiteSpace(requested) || requested == "SystemDefault")
+            return null;
+
+        // 1. User-stable custom font folder (survives Gale/r2modman updates): BepInEx/config/LethalChinese/fonts/
+        string cfgFontsDir = Path.Combine(BepInEx.Paths.ConfigPath, "LethalChinese", "fonts");
+        string cfgPath = Path.Combine(cfgFontsDir, requested);
+        if (File.Exists(cfgPath))
+            return cfgPath;
+
+        // 2. Plugin bundled assets/fonts/
+        string bundled = Path.Combine(_pluginRoot, "assets", "fonts", requested);
+        if (File.Exists(bundled))
+            return bundled;
+
+        // 3. Parent package folder fallback (in case user dropped custom fonts into ALAN_TEAM-LethalChinese/assets/fonts/)
+        string? parent = Directory.GetParent(_pluginRoot)?.FullName;
+        if (!string.IsNullOrEmpty(parent))
+        {
+            string parentFont = Path.Combine(parent!, "assets", "fonts", requested);
+            if (File.Exists(parentFont))
+                return parentFont;
+        }
+
+        return bundled;
     }
 
     internal static void ScheduleBackgroundPrewarm()
@@ -248,7 +286,7 @@ internal static class FontEngine
         if (_systemFallback != null && !ReferenceEquals(_systemFallback, _primaryFallback))
             fontAsset.fallbackFontAssetTable.Add(_systemFallback);
 
-        if (LethalChineseConfig.EnableEastAsianAndEmojiFallback?.Value != false)
+        if (LethalChineseConfig.IsEastAsianAndEmojiFallbackEnabled)
         {
             for (int i = 0; i < _supplementalFallbacks.Count; i++)
             {
@@ -392,7 +430,7 @@ internal static class FontEngine
         if (_systemFallback != null && !ReferenceEquals(_systemFallback, _primaryFallback))
             list.Insert(insertAt++, _systemFallback);
 
-        if (LethalChineseConfig.EnableEastAsianAndEmojiFallback?.Value != false)
+        if (LethalChineseConfig.IsEastAsianAndEmojiFallbackEnabled)
         {
             for (int i = 0; i < _supplementalFallbacks.Count; i++)
             {
@@ -469,7 +507,7 @@ internal static class FontEngine
     /// </summary>
     private static void EnsureSupplementalFallbacksLoaded()
     {
-        if (_supplementalLoaded || LethalChineseConfig.EnableEastAsianAndEmojiFallback?.Value == false)
+        if (_supplementalLoaded || !LethalChineseConfig.IsEastAsianAndEmojiFallbackEnabled)
             return;
 
         _supplementalLoaded = true;

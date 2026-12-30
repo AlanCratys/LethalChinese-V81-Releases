@@ -28,6 +28,7 @@ internal static class MissingText
         public string ModId = "";
         public string Area = "";
         public string Text = "";
+        public bool IsLethalConfig;
     }
 
     private static readonly Regex PureKeycapRegex = new(@"^\[[A-Za-z0-9 _+\-/]{1,16}\]$", RegexOptions.None);
@@ -62,8 +63,8 @@ internal static class MissingText
         string? explicitSource = null,
         bool inspectStack = false)
     {
-        if (!LethalChineseConfig.CollectMissing.Value || failed || original != result ||
-            string.IsNullOrWhiteSpace(original) || original.Length > 360 || Entries.Count >= MaxEntriesPerSession)
+        if (!LethalChineseConfig.IsCollectMissingEnabled || failed || original != result ||
+            string.IsNullOrWhiteSpace(original) || original.Length > 1200 || Entries.Count >= MaxEntriesPerSession)
             return;
 
         if (context != null && !IsContextActive(context))
@@ -79,15 +80,18 @@ internal static class MissingText
             return;
 
         string source = DetectSource(context, explicitSource, inspectStack);
-        bool isMod = source.StartsWith("mod:", StringComparison.Ordinal);
+        bool isModCfg = source.StartsWith("modcfg:", StringComparison.Ordinal);
+        bool isMod = isModCfg || source.StartsWith("mod:", StringComparison.Ordinal);
+        string modId = isModCfg ? source.Substring(7) : (isMod ? source.Substring(4) : "");
         Entries.Add(new MissingEntry
         {
             Lang = lang,
-            Source = source,
+            Source = isModCfg ? "mod:" + modId : source,
             SourceType = isMod ? "mod" : "vanilla",
-            ModId = isMod ? source.Substring(4) : "",
+            ModId = modId,
             Area = area,
-            Text = plain
+            Text = plain,
+            IsLethalConfig = isModCfg || string.Equals(area, "LethalConfig", StringComparison.Ordinal)
         });
         dirty = true;
     }
@@ -135,6 +139,121 @@ internal static class MissingText
         }
     }
 
+    /// <summary>
+    /// Flushes collected untranslated entries and exports ready-to-edit per-mod modular JSON drafts
+    /// into custom/_drafts/&lt;ModId&gt;.json (preserving any values already translated by the user).
+    /// </summary>
+    public static (int FilesWritten, int TotalEntries, string DraftsDir) ExportDraftsByMod(string customDir)
+    {
+        Flush(force: true);
+        string draftsDir = Path.Combine(customDir, Localization.CustomLocaleLoader.DraftsFolderName);
+        Directory.CreateDirectory(draftsDir);
+
+        var groups = new SortedDictionary<string, SortedSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var groupAllLethalConfig = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < Entries.Count; i++)
+        {
+            var e = Entries[i];
+            string groupKey = e.SourceType == "vanilla" || string.IsNullOrEmpty(e.ModId)
+                ? "vanilla"
+                : e.ModId;
+            if (!groups.TryGetValue(groupKey, out var set))
+            {
+                set = new SortedSet<string>(StringComparer.Ordinal);
+                groups[groupKey] = set;
+                groupAllLethalConfig[groupKey] = e.IsLethalConfig;
+            }
+            else if (!e.IsLethalConfig)
+            {
+                groupAllLethalConfig[groupKey] = false;
+            }
+            set.Add(e.Text);
+        }
+
+        int filesWritten = 0;
+        int totalEntries = 0;
+
+        foreach (var kv in groups)
+        {
+            string modId = kv.Key;
+            bool isVanilla = string.Equals(modId, "vanilla", StringComparison.OrdinalIgnoreCase);
+            bool onlyLethalConfig = !isVanilla && groupAllLethalConfig.TryGetValue(modId, out bool lc) && lc;
+            string safeFile = SanitizeFileName(modId) + ".json";
+            string outPath = Path.Combine(draftsDir, safeFile);
+
+            // Preserve any existing filled values if the user already started translating this draft
+            var existingFilled = ReadExistingFilledEntries(outPath);
+
+            var sb = new StringBuilder(Math.Max(512, kv.Value.Count * 48));
+            sb.Append("{\n");
+            sb.Append("  \"_meta\": {\n");
+            sb.Append("    \"name\": \"").Append(EscapeJson(isVanilla ? "原版未汉化草稿" : $"{modId} 汉化草稿")).Append("\",\n");
+            sb.Append("    \"enabled\": true,\n");
+            sb.Append("    \"priority\": 100,\n");
+            if (!isVanilla)
+                sb.Append("    \"requires\": [\"").Append(EscapeJson(modId)).Append("\"],\n");
+            if (onlyLethalConfig)
+                sb.Append("    \"requiresLethalConfig\": true,\n");
+            sb.Append("    \"note\": \"填完下方中文译文后，把本文件移到上一级 custom/ 目录并在 LethalConfig 的 [03 自定义与调试] 点击「重载自定义词库 (Reload Custom Locales)」即可生效（留空的条目会自动忽略）。\"\n");
+            sb.Append("  },\n");
+            sb.Append("  \"entries\": {");
+
+            int idx = 0;
+            foreach (string key in kv.Value)
+            {
+                if (idx++ > 0) sb.Append(',');
+                existingFilled.TryGetValue(key, out string? existingVal);
+                sb.Append("\n    \"").Append(EscapeJson(key)).Append("\": \"")
+                  .Append(EscapeJson(existingVal ?? string.Empty)).Append('"');
+            }
+            if (idx > 0) sb.Append("\n  ");
+            sb.Append("}\n}\n");
+
+            File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            filesWritten++;
+            totalEntries += kv.Value.Count;
+        }
+
+        return (filesWritten, totalEntries, draftsDir);
+    }
+
+    private static Dictionary<string, string> ReadExistingFilledEntries(string path)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(path))
+            return result;
+
+        try
+        {
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            foreach (Match m in Regex.Matches(text, "\"((?:[^\"\\\\]|\\\\.)+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)+)\""))
+            {
+                string k = Regex.Unescape(m.Groups[1].Value);
+                string v = Regex.Unescape(m.Groups[2].Value);
+                if (k is "name" or "note" or "description" or "author" or "version" or "_comment" or "_note")
+                    continue;
+                if (!string.IsNullOrEmpty(v))
+                    result[k] = v;
+            }
+        }
+        catch { }
+
+        return result;
+    }
+
+    private static string SanitizeFileName(string raw)
+    {
+        var sb = new StringBuilder(raw.Length);
+        char[] invalid = Path.GetInvalidFileNameChars();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            sb.Append(Array.IndexOf(invalid, c) >= 0 || c == ' ' ? '_' : c);
+        }
+        string s = sb.ToString().Trim('_', '.');
+        return string.IsNullOrEmpty(s) ? "unknown_mod" : s;
+    }
+
     private static bool IsContextActive(Component context)
     {
         try
@@ -147,18 +266,41 @@ internal static class MissingText
         }
     }
 
+    /// <summary>
+    /// Strips ONLY outer TMP rich-text tags (matching LocalizationEngine.TrySplitOuterTags) while
+    /// preserving inline tags like &lt;color=yellow&gt;...&lt;/color&gt; so exported draft keys match at runtime.
+    /// </summary>
     private static string Sanitize(string raw)
     {
-        string stripped = Regex.Replace(raw, @"<[^>]+>", "");
-        stripped = stripped.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\t', ' ');
-        return stripped.Trim();
+        string normalized = raw.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\t', ' ').Trim();
+        int start = 0;
+        while (start < normalized.Length && normalized[start] == '<')
+        {
+            int end = normalized.IndexOf('>', start);
+            if (end < 0) break;
+            start = end + 1;
+        }
+        int stop = normalized.Length;
+        while (stop > start && normalized[stop - 1] == '>')
+        {
+            int open = normalized.LastIndexOf('<', stop - 1);
+            if (open < start) break;
+            stop = open;
+        }
+        if (start > 0 || stop < normalized.Length)
+        {
+            string inner = normalized.Substring(start, stop - start).Trim();
+            if (inner.Length > 0)
+                return inner;
+        }
+        return normalized;
     }
 
     private static bool IsNoiseOrPrivate(string plain, Component? context)
     {
         if (plain.Length < 3 ||
             !Regex.IsMatch(plain, @"[A-Za-z]{3}") ||
-            Regex.IsMatch(plain, @"[^ -\~\n]|@|://|\\|\d{6}|(?i:password|token|secret|api key)"))
+            Regex.IsMatch(plain, @"[^ -\~\n’‘“”—–…°×•·±©™€£]|@|://|\\|\d{6}|(?i:password|token|secret|api key)"))
             return true;
 
         if (KnownPlaceholders.Contains(plain) ||

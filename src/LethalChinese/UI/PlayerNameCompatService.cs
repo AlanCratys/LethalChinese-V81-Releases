@@ -24,7 +24,7 @@ internal static class PlayerNameCompatService
 
     public static void ApplyToNameText(TMP_Text? tmp, bool forceSingleLineOverflow = true)
     {
-        if (tmp == null || LethalChineseConfig.EnablePlayerNameCompat?.Value == false)
+        if (tmp == null || !LethalChineseConfig.IsPlayerNameCompatEnabled)
             return;
 
         FontEngine.EnsureFontAssetHasChineseFallback(tmp.font);

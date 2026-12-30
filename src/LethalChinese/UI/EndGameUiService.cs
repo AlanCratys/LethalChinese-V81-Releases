@@ -66,8 +66,8 @@ internal static class EndGameUiService
             }
         }
 
-        // 3. Localized UI sprites (if weathered/UI textures are enabled)
-        if (!LethalChineseConfig.EnableWeatheredTextures.Value)
+        // 3. Localized UI sprites (if HUD/cutscene textures are enabled)
+        if (!LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
             return;
 
         ApplyStateBadges(elements);

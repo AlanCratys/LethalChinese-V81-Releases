@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LethalChinese.Config;
 using LethalChinese.Fonts;
 using TMPro;
 using UnityEngine;
@@ -16,7 +17,7 @@ internal static class SpiderSafeModeService
 
     public static void Apply(SandSpiderAI? spider)
     {
-        if (Plugin.IsShuttingDown || spider == null || spider.spiderSafeModeMesh == null)
+        if (Plugin.IsShuttingDown || !LethalChineseConfig.IsShipAndSignTexturesEnabled || spider == null || spider.spiderSafeModeMesh == null)
             return;
 
         int id = spider.GetInstanceID();

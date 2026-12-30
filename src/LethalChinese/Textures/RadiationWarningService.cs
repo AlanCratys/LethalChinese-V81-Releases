@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LethalChinese.Config;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -75,6 +76,8 @@ internal static class RadiationWarningService
     public static void Initialize(string pluginRoot)
     {
         Shutdown();
+        if (!LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
+            return;
         string texturesDir = Path.Combine(pluginRoot, "assets", "textures");
         if (!Directory.Exists(texturesDir))
             return;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using LethalChinese.Config;
@@ -13,6 +14,8 @@ internal static class LocalizationEngine
 {
     private static string _pluginRoot = string.Empty;
     private static string _customLocalesDir = string.Empty;
+    private static IReadOnlyList<string> _pluginAddonDirs = Array.Empty<string>();
+    private static CustomLocaleLoadSummary _lastCustomSummary = new();
 
     private static string? _loadedVariant;
     internal static bool CountCache = false;
@@ -26,11 +29,29 @@ internal static class LocalizationEngine
     private static Dictionary<string, string> _ciMap = new(StringComparer.OrdinalIgnoreCase);
     private static Dictionary<string, string> _caseOverrides = new(StringComparer.Ordinal);
     private static Dictionary<string, string> _actions = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, string> _customMoons = new(StringComparer.OrdinalIgnoreCase);
+    private static RegexRouter _customRegexRouter = new();
+    private static List<(Regex Pattern, string Replacement)> _customMultilineRegexRules = new();
     private static RegexRouter _regexRouter = new();
     private static List<(Regex Pattern, string Replacement)> _multilineRegexRules = new();
     private static readonly TwoGenCache<string, string> _resultCache = new(ResultCacheGenCapacity, StringComparer.Ordinal);
+    private static readonly HashSet<int> _disabledCustomMultilineRegexes = new();
     private static readonly HashSet<int> _disabledMultilineRegexes = new();
+    private static readonly ConditionalWeakTable<TMP_Text, OriginalTextRecord> OriginalTextMap = new();
+    private static readonly ConditionalWeakTable<object, OriginalTextRecord> OriginalDropdownOptionMap = new();
     private static int _customEntryCount;
+    private static int _reloadVersion;
+
+    private sealed class OriginalTextRecord
+    {
+        public string Original = string.Empty;
+        public string LastTranslated = string.Empty;
+    }
+
+    public static int ReloadVersion => _reloadVersion;
+    public static event Action? OnReloaded;
+    internal static Func<TMP_Text, bool>? IsTextProtectedCallback { get; set; }
+    internal static Func<TMP_Text, string, string?>? RefreshTmpTextCallback { get; set; }
 
     private static readonly Dictionary<string, string> MoonChineseNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -50,21 +71,147 @@ internal static class LocalizationEngine
         ["Liquidation"] = "清算"
     };
 
+    private static readonly Dictionary<string, string> WesleyMoonChineseNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Galetry"] = "伽莱特里",
+        ["Alcatras"] = "阿尔卡特拉斯",
+        ["Asteroid-13"] = "13号小行星",
+        ["Asteroid13"] = "13号小行星",
+        ["Hyve"] = "蜂巢星",
+        ["Duckstroid-14"] = "鸭子小行星14",
+        ["Duckstroid14"] = "鸭子小行星14",
+        ["Atlantica"] = "亚特兰蒂卡",
+        ["Berunah"] = "贝鲁纳",
+        ["Calist"] = "卡利斯特",
+        ["Carnate"] = "卡纳特",
+        ["Centrus"] = "森特鲁斯",
+        ["Centus"] = "森特鲁斯",
+        ["Chasm"] = "深渊裂谷",
+        ["Core"] = "熔核",
+        ["Cosmocos"] = "科斯莫科斯",
+        ["Crowd"] = "拥挤星",
+        ["Cubatres"] = "立方三号",
+        ["Demetrica"] = "德米特里卡",
+        ["Descent"] = "降落星",
+        ["Desolation"] = "荒芜之地",
+        ["Dormant"] = "休眠星",
+        ["Dreck"] = "德雷克",
+        ["Dune"] = "沙丘",
+        ["Empra"] = "恩普拉",
+        ["End"] = "终焉",
+        ["Etern"] = "伊特恩",
+        ["Extort"] = "勒索星",
+        ["Faith"] = "信仰",
+        ["Filitrios"] = "菲利特里奥斯",
+        ["Fission-C"] = "裂变C",
+        ["FissionC"] = "裂变C",
+        ["Glace"] = "格拉斯",
+        ["Glimmer"] = "微光",
+        ["Gloom"] = "幽暗",
+        ["Gratar"] = "格拉塔",
+        ["Heap"] = "废堆",
+        ["Hyx"] = "海克斯",
+        ["Infernis"] = "炼狱",
+        ["Junic"] = "朱尼克",
+        ["Lecaro"] = "莱卡罗",
+        ["Motra"] = "莫特拉",
+        ["Narcotic"] = "迷醉",
+        ["Oldred"] = "老红星",
+        ["Polarus"] = "极地星",
+        ["Acidir"] = "阿西迪尔",
+        ["Release"] = "释放",
+        ["Repress"] = "压抑",
+        ["Researcher_6_x1753B"] = "研究员6号",
+        ["Researcher6x1753B"] = "研究员6号",
+        ["Roart"] = "罗亚特",
+        ["Selector"] = "筛选者",
+        ["Spine"] = "脊骨",
+        ["Thalasso"] = "塔拉索",
+        ["Trite"] = "特莱特",
+        ["Utril"] = "乌特里尔",
+        ["Vindict"] = "温迪克特",
+        ["Xenphir"] = "泽菲尔"
+    };
+
+    private static readonly HashSet<string> AmbiguousWordMoonNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "End", "Core", "Faith", "Dune", "Heap", "Spine", "Crowd", "Gloom", "Chasm", "Release", "Descent", "Selector", "Dormant", "Extort", "Repress", "Glimmer"
+    };
+
     private static readonly Regex MoonLineRegex = new(
-        @"^(\s*\*?\s*)(\d+[\s\-]+)?(Gordion|Experimentation|Assurance|Vow|Offense|March|Adamance|Rend|Dine|Titan|Artifice|Embrion|Liquidation)\b(.*)$",
+        @"^(\s*\*?\s*)(-?\d+(?:-\d+)?[\s\-]+)?([A-Za-z][A-Za-z0-9_\-]*)(.*)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    internal static bool TryLookupMoonChineseName(string englishMoonName, out string chineseName)
+        => TryLookupMoonChineseName(englishMoonName, out chineseName, out _);
+
+    internal static bool TryLookupMoonChineseName(string englishMoonName, out string chineseName, out bool alreadyVariantMaterialized)
+    {
+        alreadyVariantMaterialized = false;
+        if (string.IsNullOrWhiteSpace(englishMoonName))
+        {
+            chineseName = string.Empty;
+            return false;
+        }
+
+        string key = englishMoonName.Trim();
+        if (_customMoons.TryGetValue(key, out chineseName!))
+        {
+            alreadyVariantMaterialized = true;
+            return true;
+        }
+
+        if (MoonChineseNames.TryGetValue(key, out chineseName!))
+            return true;
+
+        if (ModLocaleRegistry.IsWesleyActive && WesleyMoonChineseNames.TryGetValue(key, out chineseName!))
+            return true;
+
+        chineseName = string.Empty;
+        return false;
+    }
 
     public static int ExactCount => _ciMap.Count + _caseOverrides.Count;
     public static int CaseOverrideCount => _caseOverrides.Count;
-    public static int RegexCount => _regexRouter.TotalRules;
-    public static int IndexedRegexCount => _regexRouter.IndexedRules;
+    public static int RegexCount => _regexRouter.TotalRules + _customRegexRouter.TotalRules;
+    public static int IndexedRegexCount => _regexRouter.IndexedRules + _customRegexRouter.IndexedRules;
     public static int CustomEntryCount => _customEntryCount;
     public static string CustomLocalesDir => _customLocalesDir;
+    public static CustomLocaleLoadSummary LastCustomSummary => _lastCustomSummary;
 
-    public static void Initialize(string pluginRoot, string? customLocalesDir = null)
+    internal static bool TryTranslateCustomRegex(string input, out string translated)
+        => _customRegexRouter.TryTranslate(input, out translated);
+
+    internal static void RememberOriginalText(TMP_Text? text, string original, string translated)
+    {
+        if (text == null || string.IsNullOrEmpty(original) || string.Equals(original, translated, StringComparison.Ordinal))
+            return;
+
+        if (OriginalTextMap.TryGetValue(text, out var rec))
+        {
+            rec.Original = original;
+            rec.LastTranslated = translated;
+        }
+        else
+        {
+            OriginalTextMap.Add(text, new OriginalTextRecord { Original = original, LastTranslated = translated });
+        }
+    }
+
+    internal static void UpdateLastTranslated(TMP_Text? text, string finalTranslated)
+    {
+        if (text == null || string.IsNullOrEmpty(finalTranslated))
+            return;
+
+        if (OriginalTextMap.TryGetValue(text, out var rec))
+            rec.LastTranslated = finalTranslated;
+    }
+
+    public static void Initialize(string pluginRoot, string? customLocalesDir = null, IReadOnlyList<string>? pluginAddonDirs = null)
     {
         _pluginRoot = pluginRoot;
         _customLocalesDir = customLocalesDir ?? string.Empty;
+        _pluginAddonDirs = pluginAddonDirs ?? Array.Empty<string>();
         Reload();
         LethalChineseConfig.OnLanguageChanged += OnLanguageChanged;
     }
@@ -72,6 +219,11 @@ internal static class LocalizationEngine
     public static void SetCustomLocalesDir(string? customLocalesDir)
     {
         _customLocalesDir = customLocalesDir ?? string.Empty;
+    }
+
+    public static void SetPluginAddonDirs(IReadOnlyList<string>? pluginAddonDirs)
+    {
+        _pluginAddonDirs = pluginAddonDirs ?? Array.Empty<string>();
     }
 
     private static void OnLanguageChanged()
@@ -88,14 +240,17 @@ internal static class LocalizationEngine
 
     /// <summary>
     /// Reloads all locale dictionaries (single master zh-CN + optional on-demand mods/ packs +
-    /// zh-TW delta overlays when Traditional + optional user custom overlays), then clears caches.
+    /// zh-TW delta overlays when Traditional + optional plugin addon &amp; user custom overlays), then clears caches.
     /// </summary>
-    public static void Reload()
+    public static void Reload(bool writeDiagnosticReport = false)
     {
         var exactStaging = new Dictionary<string, string>(8192, StringComparer.Ordinal);
         var actions = new Dictionary<string, string>(256, StringComparer.OrdinalIgnoreCase);
+        var customMoons = new Dictionary<string, string>(16, StringComparer.OrdinalIgnoreCase);
         var lineRegexes = new List<(string Pattern, string Replacement)>(128);
         var multilineRegexes = new List<(Regex, string)>(32);
+        var customLineRegexes = new List<(string Pattern, string Replacement)>(16);
+        var customMultilineRegexes = new List<(Regex, string)>(8);
 
         bool traditional = LethalChineseConfig.IsTraditional;
         string localesRoot = Path.Combine(_pluginRoot, "assets", "locales");
@@ -113,17 +268,28 @@ internal static class LocalizationEngine
             for (int i = 0; i < ModLocaleRegistry.KnownPacks.Length; i++)
             {
                 var pack = ModLocaleRegistry.KnownPacks[i];
-                if (string.IsNullOrEmpty(pack.RelativeFileName))
+                if (pack.RelativeFileNames == null || pack.RelativeFileNames.Length == 0)
                     continue;
                 if (!ModLocaleRegistry.IsPackActive(pack.PackId))
                     continue;
 
-                string packPath = Path.Combine(modsDir, pack.RelativeFileName!);
-                if (File.Exists(packPath))
+                bool loadedAnyFile = false;
+                for (int f = 0; f < pack.RelativeFileNames.Length; f++)
                 {
-                    LoadSimpleJsonDictionary(packPath, exactStaging, honorScopes: true);
-                    loadedModPacks++;
+                    string packPath = Path.Combine(modsDir, pack.RelativeFileNames[f]);
+                    if (!File.Exists(packPath))
+                        continue;
+
+                    if (packPath.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase))
+                        LoadCfgFile(packPath, exactStaging, lineRegexes, multilineRegexes, overrideRegexByPattern: false, honorScopes: false);
+                    else
+                        LoadSimpleJsonDictionary(packPath, exactStaging, honorScopes: false, actionsTarget: actions);
+
+                    loadedAnyFile = true;
                 }
+
+                if (loadedAnyFile)
+                    loadedModPacks++;
             }
         }
 
@@ -154,16 +320,32 @@ internal static class LocalizationEngine
             }
         }
 
-        // 4. Optional user / modpack external custom locale overrides (BepInEx/config/LethalChinese/custom/)
-        int customLoaded = 0;
-        if (!string.IsNullOrEmpty(_customLocalesDir) && Directory.Exists(_customLocalesDir))
+        // 4. Optional plugin addon packs (BepInEx/plugins/**/LethalChinese/locales/) &
+        //    user custom overrides (BepInEx/config/LethalChinese/custom/)
+        var customSummary = CustomLocaleLoader.LoadExternalPacks(
+            _pluginAddonDirs,
+            _customLocalesDir,
+            traditional,
+            exactStaging,
+            actions,
+            customMoons,
+            customLineRegexes,
+            customMultilineRegexes,
+            RegexTimeout,
+            IsKnownSlowRegexPattern,
+            UpsertLineRegex,
+            UpsertMultilineRegex,
+            writeReport: writeDiagnosticReport);
+        _lastCustomSummary = customSummary;
+        int customLoaded = customSummary.TotalEntries;
+
+        if (customSummary.ErrorFiles > 0 || customSummary.ErrorIssueCount > 0)
         {
-            customLoaded += LoadCustomDirectory(_customLocalesDir, exactStaging, actions, lineRegexes, multilineRegexes, traditional);
-            if (traditional)
+            for (int i = 0; i < customSummary.Issues.Count; i++)
             {
-                string customTwDir = Path.Combine(_customLocalesDir, "zh-TW");
-                if (Directory.Exists(customTwDir))
-                    customLoaded += LoadCustomDirectory(customTwDir, exactStaging, actions, lineRegexes, multilineRegexes, convertToTraditional: false);
+                var iss = customSummary.Issues[i];
+                if (iss.IsError)
+                    Plugin.Log.LogWarning($"[Locale] Custom error {iss.File}:{iss.Line}:{iss.Column} - {iss.Message}");
             }
         }
 
@@ -187,7 +369,11 @@ internal static class LocalizationEngine
             }
         }
 
-        // 6. Build fast-gate bucketed regex router (no startup Compiled IL overhead)
+        // 6. Build fast-gate bucketed regex routers (custom regexes run with higher priority than built-in rules)
+        var customRouter = new RegexRouter();
+        for (int i = 0; i < customLineRegexes.Count; i++)
+            customRouter.Add(customLineRegexes[i].Pattern, customLineRegexes[i].Replacement, RegexTimeout);
+
         var router = new RegexRouter();
         for (int i = 0; i < lineRegexes.Count; i++)
             router.Add(lineRegexes[i].Pattern, lineRegexes[i].Replacement, RegexTimeout);
@@ -196,25 +382,32 @@ internal static class LocalizationEngine
         _ciMap = ciMap;
         _caseOverrides = caseOverrides;
         _actions = actions;
+        _customMoons = customMoons;
+        _customRegexRouter = customRouter;
+        _customMultilineRegexRules = customMultilineRegexes;
         _regexRouter = router;
         _multilineRegexRules = multilineRegexes;
         _customEntryCount = customLoaded;
+        _reloadVersion++;
         _resultCache.Clear();
+        _disabledCustomMultilineRegexes.Clear();
         _disabledMultilineRegexes.Clear();
+
+        try { OnReloaded?.Invoke(); } catch { }
 
         Plugin.Log.LogInfo(
             $"[Locale] Loaded {_loadedVariant}: {ExactCount} exact ({caseOverrides.Count} case-specific), " +
-            $"{router.TotalRules} line regex ({router.IndexedRules} indexed), {multilineRegexes.Count} multiline regex, " +
+            $"{RegexCount} line regex ({IndexedRegexCount} indexed), {multilineRegexes.Count + customMultilineRegexes.Count} multiline regex, " +
             $"{actions.Count} actions, modpack={(ModLocaleRegistry.IsModpackCompatEnabled ? "on" : "off")}, " +
             $"packs={ModLocaleRegistry.DescribeActivePacks()} ({loadedModPacks}), custom={customLoaded}.");
     }
 
     /// <summary>
-    /// Reloads locale files (including user custom overlays) and refreshes all active scene UI texts.
+    /// Reloads locale files (including user custom overlays &amp; plugin addons) and refreshes all active scene UI texts.
     /// </summary>
-    public static int ReloadWithCustomAndRefresh()
+    public static int ReloadWithCustomAndRefresh(bool writeDiagnosticReport = false)
     {
-        Reload();
+        Reload(writeDiagnosticReport);
         RefreshAllSceneTexts();
         return _customEntryCount;
     }
@@ -246,99 +439,6 @@ internal static class LocalizationEngine
         foreach (var cfg in cfgFiles)
             LoadCfgFile(cfg, exact, lineRegexes, multilineRegexes, overrideRegexByPattern,
                 honorScopes: !onlyExistingKeys, onlyExistingKeys: onlyExistingKeys);
-    }
-
-    private static int LoadCustomDirectory(
-        string dir,
-        Dictionary<string, string> exact,
-        Dictionary<string, string> actions,
-        List<(string Pattern, string Replacement)> lineRegexes,
-        List<(Regex, string)> multilineRegexes,
-        bool convertToTraditional)
-    {
-        int count = 0;
-        var tempExact = new Dictionary<string, string>(StringComparer.Ordinal);
-        var tempActions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        try
-        {
-            var jsonFiles = Directory.GetFiles(dir, "*.json");
-            Array.Sort(jsonFiles, StringComparer.OrdinalIgnoreCase);
-            foreach (var jf in jsonFiles)
-            {
-                if (Path.GetFileName(jf).Equals("control-actions.json", StringComparison.OrdinalIgnoreCase))
-                    LoadSimpleJsonDictionary(jf, tempActions);
-                else
-                    LoadSimpleJsonDictionary(jf, tempExact);
-            }
-
-            if (convertToTraditional)
-            {
-                ConvertDictionaryValuesToTraditional(tempExact);
-                ConvertDictionaryValuesToTraditional(tempActions);
-            }
-
-            foreach (var kv in tempExact)
-            {
-                if (!string.IsNullOrEmpty(kv.Value))
-                {
-                    exact[kv.Key] = kv.Value;
-                    count++;
-                }
-            }
-            foreach (var kv in tempActions)
-            {
-                if (!string.IsNullOrEmpty(kv.Value))
-                {
-                    actions[kv.Key] = kv.Value;
-                    count++;
-                }
-            }
-
-            var cfgFiles = Directory.GetFiles(dir, "*.cfg");
-            Array.Sort(cfgFiles, StringComparer.OrdinalIgnoreCase);
-            foreach (var cfg in cfgFiles)
-            {
-                var tempLineRx = new List<(string Pattern, string Replacement)>();
-                var tempMultiRx = new List<(Regex Pattern, string Replacement)>();
-                var tempCfgExact = new Dictionary<string, string>(StringComparer.Ordinal);
-                LoadCfgFile(cfg, tempCfgExact, tempLineRx, tempMultiRx, overrideRegexByPattern: true, honorScopes: false);
-
-                if (convertToTraditional)
-                {
-                    ConvertDictionaryValuesToTraditional(tempCfgExact);
-                    for (int i = 0; i < tempLineRx.Count; i++)
-                        tempLineRx[i] = (tempLineRx[i].Pattern, ChineseVariantConverter.ToTraditional(tempLineRx[i].Replacement));
-                    for (int i = 0; i < tempMultiRx.Count; i++)
-                        tempMultiRx[i] = (tempMultiRx[i].Pattern, ChineseVariantConverter.ToTraditional(tempMultiRx[i].Replacement));
-                }
-
-                foreach (var kv in tempCfgExact)
-                {
-                    if (!string.IsNullOrEmpty(kv.Value))
-                    {
-                        exact[kv.Key] = kv.Value;
-                        count++;
-                    }
-                }
-                for (int i = 0; i < tempLineRx.Count; i++)
-                {
-                    UpsertLineRegex(lineRegexes, tempLineRx[i].Pattern, tempLineRx[i].Replacement, overrideExisting: true);
-                    count++;
-                }
-                for (int i = 0; i < tempMultiRx.Count; i++)
-                {
-                    UpsertMultilineRegex(multilineRegexes, tempMultiRx[i].Pattern.ToString(), tempMultiRx[i].Pattern, tempMultiRx[i].Replacement, overrideExisting: true);
-                    count++;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.LogWarning($"[Locale] Custom locale load error in '{dir}': {ex.Message}");
-        }
-
-        return count;
     }
 
     private static void ConvertDictionaryValuesToTraditional(Dictionary<string, string> dict)
@@ -484,9 +584,32 @@ internal static class LocalizationEngine
             }
         }
 
-        // 4. Multi-line translation (specialized dynamic blocks first, then sr: multiline regexes, then line-by-line)
+        // 4. Multi-line translation (custom multiline regexes first, then specialized dynamic blocks, then built-in sr:, then line-by-line)
         if (trimmed.IndexOf('\n') >= 0)
         {
+            for (int i = 0; i < _customMultilineRegexRules.Count; i++)
+            {
+                if (_disabledCustomMultilineRegexes.Contains(i))
+                    continue;
+
+                var (pattern, replacement) = _customMultilineRegexRules[i];
+                try
+                {
+                    var m = pattern.Match(trimmed);
+                    if (m.Success)
+                    {
+                        string replaced = m.Index == 0 && m.Length == trimmed.Length
+                            ? m.Result(replacement)
+                            : pattern.Replace(trimmed, replacement);
+                        return PreserveOuterWhitespace(raw, trimmed, replaced);
+                    }
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    _disabledCustomMultilineRegexes.Add(i);
+                }
+            }
+
             if (DynamicTranslator.TryTranslateAirFilterWarning(trimmed, out var airFilterTranslated))
                 return PreserveOuterWhitespace(raw, trimmed, airFilterTranslated);
 
@@ -510,7 +633,7 @@ internal static class LocalizationEngine
                         string replaced = m.Index == 0 && m.Length == trimmed.Length
                             ? m.Result(replacement)
                             : pattern.Replace(trimmed, replacement);
-                        return PreserveOuterWhitespace(raw, trimmed, ChineseVariantConverter.ApplyVariant(replaced));
+                        return PreserveOuterWhitespace(raw, trimmed, replaced);
                     }
                 }
                 catch (RegexMatchTimeoutException)
@@ -594,13 +717,37 @@ internal static class LocalizationEngine
         string englishName = match.Groups[3].Value;
         string tail = match.Groups[4].Value;
 
-        if (!MoonChineseNames.TryGetValue(englishName, out var cn))
+        if (!TryLookupMoonChineseName(englishName, out var cn, out bool alreadyVariantMaterialized))
             return rawMoon;
 
-        cn = ChineseVariantConverter.ApplyVariant(cn);
+        string trimmedTail = tail.TrimStart();
+
+        // Guard common English nouns used as Wesley moon names (e.g. "End", "Core", "Faith", "Release"):
+        // only treat them as moon headers when accompanied by a moon number prefix, bullet "* ",
+        // or standalone/parenthesized weather/status suffix — never hijack prose like "End of run" or "Release button".
+        if (AmbiguousWordMoonNames.Contains(englishName) &&
+            string.IsNullOrEmpty(number) &&
+            prefix.IndexOf('*') < 0 &&
+            trimmedTail.Length > 0 &&
+            trimmedTail[0] != '(' && trimmedTail[0] != '（' && trimmedTail[0] != '[')
+        {
+            return rawMoon;
+        }
+
+        // Also avoid hijacking normal prose starting with any moon name when followed by plain English words
+        if (trimmedTail.Length > 0 &&
+            trimmedTail[0] != '(' && trimmedTail[0] != '（' && trimmedTail[0] != '[' &&
+            trimmedTail[0] != '/' && trimmedTail[0] != '-' && trimmedTail[0] != ':' &&
+            trimmedTail[0] != '<' && !char.IsDigit(trimmedTail[0]) &&
+            string.IsNullOrEmpty(number) && prefix.IndexOf('*') < 0)
+        {
+            return rawMoon;
+        }
+
+        if (!alreadyVariantMaterialized)
+            cn = ChineseVariantConverter.ApplyVariant(cn);
 
         // Idempotency guard: never append "(中文)" again if already formatted (e.g. "* Experimentation (实验)")
-        string trimmedTail = tail.TrimStart();
         if (trimmedTail.StartsWith($"({cn})", StringComparison.Ordinal) ||
             trimmedTail.StartsWith($"（{cn}）", StringComparison.Ordinal) ||
             trimmedTail.StartsWith($"[{cn}]", StringComparison.Ordinal))
@@ -616,7 +763,7 @@ internal static class LocalizationEngine
 
         if (!string.IsNullOrEmpty(tail))
         {
-            // Translate trailing weather tag e.g. "(Rainy)" -> "(雨天)"
+            // Translate trailing weather/status tag e.g. "(Rainy)" -> "(雨天)", "(Forsaken)" -> "(遗弃之地)", "(Locked)" -> "(已锁定)"
             tail = TranslateWeatherInParentheses(tail);
         }
 
@@ -628,13 +775,36 @@ internal static class LocalizationEngine
         if (string.IsNullOrEmpty(text) || !ContainsAsciiLetter(text))
             return text;
 
-        return Regex.Replace(text, @"\((Rainy|Stormy|Foggy|Flooded|Eclipsed|Mild|Clear|DustClouds|Dust Clouds)\)", m =>
+        return Regex.Replace(text, @"\(([^()]{2,48})\)", m =>
         {
-            string w = m.Groups[1].Value;
-            if (TryLookupExact(w, out var cn))
-                return "(" + cn + ")";
+            string inner = m.Groups[1].Value.Trim();
+            if (DynamicTranslator.TryTranslateWeatherWord(inner, out var wCn))
+                return "(" + wCn + ")";
+
+            if (ModLocaleRegistry.IsModpackCompatEnabled || ModLocaleRegistry.IsWeatherModActive || ModLocaleRegistry.IsLllOrWesleyActive)
+            {
+                string expr = DynamicTranslator.TranslateWeatherExpression(inner);
+                if (!string.Equals(expr, inner, StringComparison.Ordinal))
+                    return "(" + expr + ")";
+
+                if (TryLookupExact(inner, out var exactCn) && !string.Equals(exactCn, inner, StringComparison.Ordinal))
+                    return "(" + exactCn + ")";
+            }
+
+            if (TryLookupExact(inner, out var vanillaCn) &&
+                (inner.Equals("Rainy", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Stormy", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Foggy", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Flooded", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Eclipsed", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Mild", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Clear", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("DustClouds", StringComparison.OrdinalIgnoreCase) ||
+                 inner.Equals("Dust Clouds", StringComparison.OrdinalIgnoreCase)))
+                return "(" + vanillaCn + ")";
+
             return m.Value;
-        }, RegexOptions.IgnoreCase);
+        });
     }
 
     private static string TranslateSingleLine(string clean)
@@ -735,6 +905,10 @@ internal static class LocalizationEngine
                 return vColon + "：";
         }
 
+        // Custom/addon regex rules always take precedence over built-in dynamic/cfg rules
+        if (_customRegexRouter.TryTranslate(trimmed, out var customRegexResult))
+            return customRegexResult;
+
         // Dynamic domain translators (on-demand gated for optional big mods)
         if (DynamicTranslator.TryTranslateDynamic(trimmed, out var dynamicResult))
             return dynamicResult;
@@ -748,9 +922,9 @@ internal static class LocalizationEngine
         if (ModLocaleRegistry.IsEmergencyDiceActive && EmergencyDiceTranslator.TryTranslateDynamicLine(trimmed, out var edResult))
             return edResult;
 
-        // Fast-gate bucketed line regex router
+        // Fast-gate bucketed line regex router (values already materialized in active variant at Reload() time)
         if (_regexRouter.TryTranslate(trimmed, out var regexResult))
-            return ChineseVariantConverter.ApplyVariant(regexResult);
+            return regexResult;
 
         // Dynamic "Key: Value" fallback (e.g. "Weather: Stormy", "POPULATION: Abandoned", "Orbiting: 41 Experimentation")
         int colonIdx = trimmed.IndexOf(':');
@@ -841,16 +1015,59 @@ internal static class LocalizationEngine
             if (IsEditableInputText(t))
                 continue;
 
+            if (IsTextProtectedCallback != null && IsTextProtectedCallback(t))
+                continue;
+
             var lobbySlot = t.GetComponentInParent<LobbySlot>();
             if (lobbySlot != null &&
                 (ReferenceEquals(t, lobbySlot.LobbyName) || ReferenceEquals(t, lobbySlot.playerCount)))
                 continue;
 
-            if (!string.IsNullOrEmpty(t.text) && ContainsAsciiLetter(t.text))
+            string current = t.text;
+            if (string.IsNullOrEmpty(current) || current.Trim().Length <= 1)
+                continue;
+
+            // Re-translate already-translated components ONLY when current text still equals our last written translation
+            // (so pooled/reused TMP_Texts showing dynamic values like "$130" or "100%" are never clobbered back to stale text).
+            if (OriginalTextMap.TryGetValue(t, out var rec) &&
+                !string.IsNullOrEmpty(rec.Original) &&
+                string.Equals(current, rec.LastTranslated, StringComparison.Ordinal))
             {
-                var updated = Translate(t.text);
-                if (!string.Equals(updated, t.text, StringComparison.Ordinal))
-                    t.text = updated;
+                if (RefreshTmpTextCallback != null)
+                {
+                    string? finalWritten = RefreshTmpTextCallback(t, rec.Original);
+                    if (!string.IsNullOrEmpty(finalWritten))
+                        rec.LastTranslated = finalWritten!;
+                }
+                else
+                {
+                    string updatedFromOrig = Translate(rec.Original);
+                    if (!string.Equals(updatedFromOrig, current, StringComparison.Ordinal))
+                    {
+                        t.text = updatedFromOrig;
+                        rec.LastTranslated = updatedFromOrig;
+                    }
+                }
+                continue;
+            }
+
+            if (ContainsAsciiLetter(current))
+            {
+                if (RefreshTmpTextCallback != null)
+                {
+                    string? finalWritten = RefreshTmpTextCallback(t, current);
+                    if (!string.IsNullOrEmpty(finalWritten) && !string.Equals(finalWritten, current, StringComparison.Ordinal))
+                        RememberOriginalText(t, current, finalWritten!);
+                }
+                else
+                {
+                    var updated = Translate(current);
+                    if (!string.Equals(updated, current, StringComparison.Ordinal))
+                    {
+                        RememberOriginalText(t, current, updated);
+                        t.text = updated;
+                    }
+                }
             }
         }
         TranslateDropdowns();
@@ -872,13 +1089,29 @@ internal static class LocalizationEngine
             for (int j = 0; j < dd.options.Count; j++)
             {
                 var opt = dd.options[j];
-                if (opt == null || string.IsNullOrEmpty(opt.text) || !ContainsAsciiLetter(opt.text))
+                if (opt == null || string.IsNullOrEmpty(opt.text))
                     continue;
 
-                string tr = Translate(opt.text);
+                string sourceText = opt.text;
+                if (OriginalDropdownOptionMap.TryGetValue(opt, out var rec) &&
+                    !string.IsNullOrEmpty(rec.Original) &&
+                    string.Equals(opt.text, rec.LastTranslated, StringComparison.Ordinal))
+                {
+                    sourceText = rec.Original;
+                }
+                else if (!ContainsAsciiLetter(sourceText))
+                {
+                    continue;
+                }
+
+                string tr = Translate(sourceText);
                 if (!string.Equals(tr, opt.text, StringComparison.Ordinal))
                 {
                     opt.text = tr;
+                    if (rec != null)
+                        rec.LastTranslated = tr;
+                    else
+                        OriginalDropdownOptionMap.Add(opt, new OriginalTextRecord { Original = sourceText, LastTranslated = tr });
                     changed = true;
                 }
             }
@@ -936,10 +1169,18 @@ internal static class LocalizationEngine
 
             if (line[0] == '#')
             {
-                if (honorScopes && line.StartsWith("# @scope:", StringComparison.OrdinalIgnoreCase))
+                if (honorScopes)
                 {
-                    string scope = line.Substring("# @scope:".Length).Trim();
-                    scopeActive = ModLocaleRegistry.IsScopeActive(scope);
+                    if (line.StartsWith("# @scope:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string scope = line.Substring("# @scope:".Length).Trim();
+                        scopeActive = ModLocaleRegistry.IsScopeActive(scope);
+                    }
+                    else if (line.StartsWith("# @requires:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string req = line.Substring("# @requires:".Length).Trim();
+                        scopeActive = ModLocaleRegistry.IsScopeActive("@requires:" + req);
+                    }
                 }
                 continue;
             }
@@ -1103,7 +1344,8 @@ internal static class LocalizationEngine
         string path,
         Dictionary<string, string> target,
         bool honorScopes = true,
-        bool onlyExistingKeys = false)
+        bool onlyExistingKeys = false,
+        Dictionary<string, string>? actionsTarget = null)
     {
         string content = File.ReadAllText(path, Encoding.UTF8);
         int i = 0;
@@ -1129,8 +1371,12 @@ internal static class LocalizationEngine
 
             if (content[i] == '{')
             {
-                if (!honorScopes || ModLocaleRegistry.IsScopeActive(key))
-                    ReadFlatJsonObject(content, ref i, target, onlyExistingKeys);
+                if (string.Equals(key, "_meta", StringComparison.Ordinal))
+                    SkipJsonObject(content, ref i);
+                else if (actionsTarget != null && string.Equals(key, "actions", StringComparison.Ordinal))
+                    ReadNestedJsonObject(content, ref i, actionsTarget, onlyExistingKeys, depth: 0);
+                else if (string.Equals(key, "entries", StringComparison.Ordinal) || !honorScopes || ModLocaleRegistry.IsScopeActive(key))
+                    ReadNestedJsonObject(content, ref i, target, onlyExistingKeys, depth: 0);
                 else
                     SkipJsonObject(content, ref i);
                 continue;
@@ -1140,7 +1386,7 @@ internal static class LocalizationEngine
                 continue;
 
             string val = ReadJsonString(content, ref i);
-            if (key.Length > 0)
+            if (key.Length > 0 && !string.Equals(key, "_comment", StringComparison.Ordinal) && !string.Equals(key, "_note", StringComparison.Ordinal))
             {
                 if (key.IndexOf('\r') >= 0)
                     key = NormalizeLineEndings(key);
@@ -1150,11 +1396,12 @@ internal static class LocalizationEngine
         }
     }
 
-    private static void ReadFlatJsonObject(
+    private static void ReadNestedJsonObject(
         string content,
         ref int i,
         Dictionary<string, string> target,
-        bool onlyExistingKeys)
+        bool onlyExistingKeys,
+        int depth)
     {
         int len = content.Length;
         if (i >= len || content[i] != '{')
@@ -1187,7 +1434,10 @@ internal static class LocalizationEngine
 
             if (content[i] == '{')
             {
-                SkipJsonObject(content, ref i);
+                if (depth < 3 && !string.Equals(key, "_meta", StringComparison.Ordinal))
+                    ReadNestedJsonObject(content, ref i, target, onlyExistingKeys, depth + 1);
+                else
+                    SkipJsonObject(content, ref i);
                 continue;
             }
 
@@ -1195,7 +1445,7 @@ internal static class LocalizationEngine
                 continue;
 
             string val = ReadJsonString(content, ref i);
-            if (key.Length > 0)
+            if (key.Length > 0 && !string.Equals(key, "_comment", StringComparison.Ordinal) && !string.Equals(key, "_note", StringComparison.Ordinal))
             {
                 if (key.IndexOf('\r') >= 0)
                     key = NormalizeLineEndings(key);

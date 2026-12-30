@@ -71,8 +71,8 @@ internal static class HudLayoutService
         _lastAppliedHudId = hudId;
         _lastObservedSlotCount = activeSlots;
 
-        bool enabled = LethalChineseConfig.EnableHudLayoutAdjust?.Value != false;
-        float gap = Mathf.Clamp(LethalChineseConfig.HandsFullInventoryGap?.Value ?? 14f, 0f, 60f);
+        bool enabled = LethalChineseConfig.IsHudLayoutAdjustEnabled;
+        float gap = Mathf.Clamp(LethalChineseConfig.HandsFullInventoryGapValue, 0f, 60f);
 
         var handsFull = hud.holdingTwoHandedItem;
         float handsFullWorldTop = float.MinValue;

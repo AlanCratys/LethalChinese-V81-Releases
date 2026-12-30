@@ -38,26 +38,25 @@ def unique_pairs(pairs):
     for key, value in pairs:
         if key in data:
             raise ValueError(f"Duplicate key: {key!r}")
-        if not isinstance(value, (str, dict)):
-            raise ValueError(f"Expected string or scoped object for {key!r}")
         data[key] = value
     return data
 
 
 def flatten_locale_json(obj):
     flat = {}
-    for key, value in obj.items():
-        if isinstance(value, dict):
-            for sk, sv in value.items():
-                if not isinstance(sv, str):
-                    raise ValueError(f"Expected string for {key}.{sk!r}")
-                if sk in flat:
-                    raise ValueError(f"Duplicate scoped key across blocks: {sk!r}")
-                flat[sk] = sv
-        else:
-            if key in flat:
-                raise ValueError(f"Duplicate key: {key!r}")
-            flat[key] = value
+    def walk(node, prefix=""):
+        for key, value in node.items():
+            if key in ("_meta", "_comment", "_note"):
+                continue
+            if isinstance(value, dict):
+                walk(value, f"{prefix}{key}.")
+            elif isinstance(value, str):
+                if key in flat:
+                    raise ValueError(f"Duplicate key across blocks: {prefix}{key!r}")
+                flat[key] = value
+            else:
+                raise ValueError(f"Expected string or object for {prefix}{key!r}")
+    walk(obj)
     return flat
 
 
@@ -90,12 +89,21 @@ def inventory(folder, include_mods=False):
         text = path.read_text(encoding="utf-8-sig")
         if path.suffix == ".json":
             raw_obj = json.loads(text, object_pairs_hook=unique_pairs)
-            keys = flatten_locale_json(raw_obj)
-            files[rel_name] = set(keys)
-            if path.name == "control-actions.json":
-                actions.update(keys)
-            else:
+            action_block = raw_obj.get("actions") if isinstance(raw_obj.get("actions"), dict) else None
+            if action_block is not None and path.name != "control-actions.json":
+                rest_obj = {k: v for k, v in raw_obj.items() if k != "actions"}
+                keys = flatten_locale_json(rest_obj)
+                act_keys = flatten_locale_json(action_block)
+                files[rel_name] = set(keys) | set(act_keys)
                 exact.update(keys)
+                actions.update(act_keys)
+            else:
+                keys = flatten_locale_json(raw_obj)
+                files[rel_name] = set(keys)
+                if path.name == "control-actions.json":
+                    actions.update(keys)
+                else:
+                    exact.update(keys)
         else:
             keys = list(cfg_keys(text))
             files[rel_name] = keys

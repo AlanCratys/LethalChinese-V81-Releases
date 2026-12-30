@@ -10,6 +10,7 @@ namespace LethalChinese.Config
         public static Setting MoonStyle = new();
         public static BoolSetting EnableModpackCompat = new() { Value = true };
         public static BoolSetting EnableLethalConfigTranslation = new();
+        public static bool IsLethalConfigTranslationEnabled => EnableLethalConfigTranslation.Value;
         public static bool IsTraditional;
         public static event Action? OnLanguageChanged;
         public static void Change() => OnLanguageChanged?.Invoke();
@@ -20,12 +21,19 @@ class Plugin
 {
     public static Plugin Log = new();
     public int Loads { get; private set; }
+    public int Warnings { get; private set; }
+    public bool ThrowOnWarning { get; set; } = true;
     public void LogInfo(string text)
     {
         if (text.StartsWith("[Locale] Loaded ")) Loads++;
         Console.WriteLine(text);
     }
-    public void LogWarning(string text) => throw new Exception(text);
+    public void LogWarning(string text)
+    {
+        Warnings++;
+        if (ThrowOnWarning) throw new Exception(text);
+        Console.WriteLine("[WARN] " + text);
+    }
 }
 
 class LobbySlot { public object LobbyName = new(), playerCount = new(); }

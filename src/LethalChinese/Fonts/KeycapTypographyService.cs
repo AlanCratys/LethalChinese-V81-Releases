@@ -36,7 +36,7 @@ internal static class KeycapTypographyService
     /// </summary>
     public static void ApplyToTipText(TMP_Text? tmp)
     {
-        if (tmp == null || LethalChineseConfig.EnableNativeKeycapTypography?.Value == false)
+        if (tmp == null || !LethalChineseConfig.IsNativeKeycapTypographyEnabled)
             return;
 
         string current = tmp.text;

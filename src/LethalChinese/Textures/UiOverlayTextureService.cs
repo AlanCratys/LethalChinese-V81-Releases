@@ -132,7 +132,7 @@ internal static class UiOverlayTextureService
     public static void Initialize(string pluginRoot)
     {
         Shutdown();
-        if (!LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (!LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
             return;
 
         string dir = Path.Combine(pluginRoot, "assets", "textures");
@@ -151,7 +151,7 @@ internal static class UiOverlayTextureService
     {
         DetachDrivers(HudDrivers);
         RestoreCompassTexture();
-        if (!_initialized || Plugin.IsShuttingDown || hud == null || !LethalChineseConfig.EnableWeatheredTextures.Value)
+        if (!_initialized || Plugin.IsShuttingDown || hud == null || !LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
             return;
 
         ApplyCompassTexture(hud.compassImage);
@@ -185,7 +185,7 @@ internal static class UiOverlayTextureService
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (!_initialized || Plugin.IsShuttingDown || !scene.IsValid() || !scene.isLoaded ||
-            !LethalChineseConfig.EnableWeatheredTextures.Value)
+            !LethalChineseConfig.IsHudAndCutsceneTexturesEnabled)
             return;
 
         if (!string.Equals(scene.name, "ColdOpen2", StringComparison.OrdinalIgnoreCase))

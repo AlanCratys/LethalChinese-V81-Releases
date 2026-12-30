@@ -28,10 +28,12 @@ internal static class InteractiveTerminalCompat
     private static string? _lastTranslated;
     private static bool _lastTraditional;
     private static MoonNameStyle _lastMoonStyle;
+    private static int _lastReloadVersion = -1;
+    private static bool _reloadSubscribed;
 
     public static void EnsureInstalled(Harmony harmony)
     {
-        if (_attempted || !LethalChineseConfig.EnableModCompat.Value || !LethalChineseConfig.EnableModpackCompat.Value)
+        if (_attempted || !LethalChineseConfig.IsModCompatEnabled)
             return;
 
         _attempted = true;
@@ -50,6 +52,11 @@ internal static class InteractiveTerminalCompat
 
             var postfix = new HarmonyMethod(typeof(InteractiveTerminalCompat), nameof(ManagerUpdatePostfix));
             harmony.Patch(updateMethod, postfix: postfix);
+            if (!_reloadSubscribed)
+            {
+                _reloadSubscribed = true;
+                LocalizationEngine.OnReloaded += ClearCache;
+            }
             Plugin.Log.LogInfo("[InteractiveTerminalCompat] Installed safely on InteractiveTerminalManager.Update.");
         }
         catch (Exception ex)
@@ -62,11 +69,12 @@ internal static class InteractiveTerminalCompat
     {
         _lastRaw = null;
         _lastTranslated = null;
+        _lastReloadVersion = -1;
     }
 
     private static void ManagerUpdatePostfix(object? __instance)
     {
-        if (Plugin.IsShuttingDown || !LethalChineseConfig.EnableModpackCompat.Value || __instance == null || _terminalRefField == null)
+        if (Plugin.IsShuttingDown || __instance == null || _terminalRefField == null)
             return;
 
         try
@@ -83,15 +91,16 @@ internal static class InteractiveTerminalCompat
 
             bool tw = LethalChineseConfig.IsTraditional;
             var moonStyle = LethalChineseConfig.MoonStyle != null ? LethalChineseConfig.MoonStyle.Value : MoonNameStyle.EnglishFirst;
+            int reloadVer = LocalizationEngine.ReloadVersion;
 
             // Idempotency guard: if screen already holds our latest translated output for the current
-            // language/moon style, skip immediately so translated CJK text is NEVER re-fed into Rewrite().
+            // language/moon style/reload version, skip immediately so translated CJK text is NEVER re-fed into Rewrite().
             if (_lastTranslated != null && string.Equals(raw, _lastTranslated, StringComparison.Ordinal))
             {
-                if (tw == _lastTraditional && moonStyle == _lastMoonStyle)
+                if (tw == _lastTraditional && moonStyle == _lastMoonStyle && reloadVer == _lastReloadVersion)
                     return;
 
-                // User switched language/moon style while screen stayed on _lastTranslated:
+                // User switched language/moon style or hot-reloaded locales while screen stayed on _lastTranslated:
                 // re-translate from the preserved original English _lastRaw if available.
                 if (!string.IsNullOrEmpty(_lastRaw))
                     raw = _lastRaw!;
@@ -103,6 +112,7 @@ internal static class InteractiveTerminalCompat
             if (string.Equals(raw, _lastRaw, StringComparison.Ordinal) &&
                 tw == _lastTraditional &&
                 moonStyle == _lastMoonStyle &&
+                reloadVer == _lastReloadVersion &&
                 _lastTranslated != null)
             {
                 translated = _lastTranslated;
@@ -117,6 +127,7 @@ internal static class InteractiveTerminalCompat
                 _lastTranslated = translated;
                 _lastTraditional = tw;
                 _lastMoonStyle = moonStyle;
+                _lastReloadVersion = reloadVer;
             }
 
             if (!string.Equals(translated, terminal.screenText.text, StringComparison.Ordinal))

@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
-using BepInEx.Configuration;
+using LethalChinese.Config;
 
 namespace LethalChinese.Fonts;
 
@@ -17,14 +17,12 @@ internal static class StartupFont
     const int MaxBytes = 48 * 1024 * 1024;
     static Task<string>? pending;
     internal static string? Selected { get; private set; }
-    internal static ConfigEntry<bool> Download = null!;
 
-    internal static void Initialize(ConfigFile config, string root, bool automatic)
+    internal static void Initialize(string root, bool automatic)
     {
-        Download = config.Bind("Fonts", "AutoDownload", true, "（仅客户端，修改后重启生效，默认 true）AutoKai 缺少本机华文楷体时，开启后后台下载并校验 SHA-256 字体缓存；关闭后不联网，仅使用已有缓存或系统回退字体。");
-        var url = config.Bind("Fonts", "LicensedFontUrl", "", "（仅客户端，修改后重启生效，默认留空）可选的已授权 HTTPS 字体直链，需同时填写 LicensedFontSHA256；留空时默认使用开源霞鹜文楷。").Value.Trim();
-        var hash = config.Bind("Fonts", "LicensedFontSHA256", "", "（仅客户端，修改后重启生效，默认留空）授权字体文件的 64 位十六进制 SHA-256 校验值，仅支持 TTF、OTF、TTC。").Value.Trim().ToUpperInvariant();
-        bool preferLocal = config.Bind("Fonts", "PreferLocalSTKaiti", true, "（仅客户端，修改后重启生效，默认 true）开启后 AutoKai 优先检测本机已安装的华文楷体；关闭后跳过本机华文楷体，直接使用缓存或配置的下载源。").Value;
+        var url = LethalChineseConfig.LicensedFontUrlValue.Trim();
+        var hash = LethalChineseConfig.LicensedFontSha256Value.Trim().ToUpperInvariant();
+        bool preferLocal = LethalChineseConfig.PreferLocalSTKaitiEnabled;
         if (!automatic) return;
         if (preferLocal && FindLocal(root) is string local)
         {
@@ -40,7 +38,7 @@ internal static class StartupFont
             return;
         }
         var cache = Path.Combine(Paths.ConfigPath, "LethalChinese.fonts");
-        bool download = Download.Value;
+        bool download = LethalChineseConfig.AutoFontDownloadEnabled;
         pending = Task.Run(() => Fetch(source, hash, cache, download));
     }
 
